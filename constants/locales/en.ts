@@ -502,6 +502,12 @@ export const en = {
     invalid: 'That code doesn\'t look right. Check that you copied all of it.',
     imported: 'Moved in!',
   },
+  // Shown by chat apps next to a link, before the game is opened.
+  linkPreview: {
+    invite: { title: 'A friend for your tab: {species}', description: 'Adopt the same friend or pick another. No sign-up needed.' },
+    dare: { title: 'You have been dared to catch snacks!', description: 'Play the very same round and beat the score. Nothing to install.' },
+    island: { title: 'Come and visit: {species} island', description: 'Look around an island a friend decorated. Nothing to install.' },
+  },
   visit: {
     title: '{name}\'s island',
     hello: 'Thank you for visiting!',

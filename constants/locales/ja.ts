@@ -502,6 +502,12 @@ export const ja = {
     invalid: 'コードが正しくありません。すべてコピーしたか確認してください。',
     imported: '引っ越し完了！',
   },
+  // Shown by chat apps next to a link, before the game is opened.
+  linkPreview: {
+    invite: { title: 'うちの{species}、あなたのタブにも？', description: '同じ友だちでも、ほかの友だちでも。登録なしですぐ始められます。' },
+    dare: { title: 'おやつキャッチの挑戦状が届きました！', description: '同じ内容でもっと高いスコアを目指そう。インストール不要です。' },
+    island: { title: '{species}の島へ遊びに来てね！', description: '友だちが飾った島を見て、なでてあげてください。インストール不要です。' },
+  },
   visit: {
     title: '{name}の島',
     hello: '遊びに来てくれてありがとう！',

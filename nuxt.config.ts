@@ -1,5 +1,9 @@
 // Absolute origin for share previews (e.g. https://tabpet.app). Crawlers need absolute og:image URLs.
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '')
+// Pictures for link previews need a full address even when the one above is not set. A preview
+// deployment shows its own pictures, since new ones are not on the real site yet.
+const vercelHost = process.env.VERCEL_ENV === 'preview' ? process.env.VERCEL_URL : process.env.VERCEL_PROJECT_PRODUCTION_URL
+const previewOrigin = process.env.VERCEL_ENV === 'preview' && vercelHost ? `https://${vercelHost}` : siteUrl || (vercelHost ? `https://${vercelHost}` : '')
 const description = '탭 한 칸에 사는 작은 친구. 작은 섬에서 함께 살고, 배고프거나 심심하면 탭 아이콘에서 불러요.'
 
 // Bagel Fat One: doughy Korean/Latin display type to match the clay world. Mochiy Pop One covers Japanese.
@@ -19,6 +23,9 @@ d.documentElement.style.setProperty('--friend','url(/pets/'+s+'.webp)')
 
 // Pictures keep their names when they change, so they are checked again after a day.
 const PICTURES = 'public, max-age=86400, stale-while-revalidate=604800'
+
+const LINK_KINDS = ['invite', 'dare', 'island']
+const SPECIES = ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'hamster']
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
@@ -48,7 +55,7 @@ export default defineNuxtConfig({
         { property: 'og:site_name', content: 'Tab Pet' },
         { property: 'og:title', content: 'Tab Pet · 탭 한 칸에 사는 작은 친구' },
         { property: 'og:description', content: description },
-        { property: 'og:image', content: `${siteUrl}/og.png` },
+        { property: 'og:image', content: `${previewOrigin}/og.png` },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
         { name: 'twitter:card', content: 'summary_large_image' },
@@ -59,9 +66,12 @@ export default defineNuxtConfig({
   routeRules: {
     '/': { prerender: true },
     '/ui/**': { headers: { 'cache-control': PICTURES } },
+    '/og/**': { headers: { 'cache-control': PICTURES } },
     '/pets/**': { headers: { 'cache-control': PICTURES } },
   },
   nitro: {
+    // The addresses friends send each other, each with its own preview picture.
+    prerender: { routes: LINK_KINDS.flatMap((kind) => SPECIES.map((species) => `/${kind}/${species}`)) },
     vercel: {
       functions: { maxDuration: 60 },
       // Sends the "come see me" notifications that are due (19:00 in Korea). Vercel's free plan
@@ -88,6 +98,7 @@ export default defineNuxtConfig({
     public: {
       tossClientKey: process.env.NUXT_PUBLIC_TOSS_CLIENT_KEY ?? '',
       siteUrl,
+      previewOrigin,
       appEnv: process.env.NUXT_PUBLIC_APP_ENV ?? 'development',
       posthogKey: process.env.NUXT_PUBLIC_POSTHOG_KEY ?? '',
       posthogHost: process.env.NUXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',

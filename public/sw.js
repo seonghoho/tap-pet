@@ -22,7 +22,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
-  if (request.mode === 'navigate' && url.pathname === '/') event.respondWith(openPage(request))
+  // Links from friends open the same page, so a first visit through one counts too.
+  if (request.mode === 'navigate' && /^\/(?:(?:invite|dare|island)\/[a-z]+\/?)?$/.test(url.pathname)) event.respondWith(openPage(request))
   // These never change under the same name.
   else if (url.pathname.startsWith('/_nuxt/')) event.respondWith(fromCacheFirst(event))
   else if (/^\/(ui|pets)\//.test(url.pathname)) event.respondWith(fromCacheThenFresh(event))

@@ -172,11 +172,11 @@ export class GameStage {
   private steerKey = 0
   private munchUntil = 0
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(private readonly canvas: HTMLCanvasElement, quality?: Quality) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
     // Reading shader logs back makes the page wait for the graphics card.
     this.renderer.debug.checkShaderErrors = Boolean(import.meta.dev)
-    this.quality = detectQuality(this.renderer.getContext())
+    this.quality = quality ?? detectQuality(this.renderer.getContext())
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'low' ? 1 : 2))
     this.renderer.toneMapping = NeutralToneMapping
     this.renderer.shadowMap.enabled = true

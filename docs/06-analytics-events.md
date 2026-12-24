@@ -39,7 +39,7 @@
 | 이벤트 | 속성 | 언제 |
 | --- | --- | --- |
 | `pet_created` | `species`, `title_mode`, `custom_name`, `source` (`invite`/`direct`), `invited_same_species` | 온보딩에서 "같이 살기 시작" |
-| `invite_landed` | `species`, `has_pet` | 친구 카드 링크(`?ref=share&pet=`)로 들어옴 |
+| `invite_landed` | `species`, `has_pet` | 친구 카드 링크(`/invite/<친구>?ref=share&pet=`)로 들어옴 |
 | `care_performed` | `action`, `recommended`, `level` | 돌봄 횟수가 실제로 차감된 돌봄 |
 | `care_limit_reached` | `level` | 돌봄 직후 남은 횟수가 0이 됨 |
 | `care_recharge_used` | – | 하루 한 번 충전을 실제로 사용 |
