@@ -1,5 +1,7 @@
 import type { DecorId, DecorSlot, SeasonEventId } from '~/types/pet'
 
+// Found on a friend's island, once a day.
+export const VISIT_COINS = 20
 export const LEVEL_UP_COINS = 30
 export const ROUND_COINS_MAX = 20
 

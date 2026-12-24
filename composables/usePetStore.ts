@@ -45,10 +45,11 @@ import {
   progressDailyGoal,
   replaceGameGoal,
   resolveDailyGoalForToday,
+  getLocalDateKey,
 } from '~/utils/petDailyGoal'
 import { addAffinityExp, addLevelExp, getAffinityLevel, getAffinityProgress, getLevelProgress } from '~/utils/petGrowth'
 import { getActiveSeason, stampSeason } from '~/utils/petSeason'
-import { addCoins, buyDecor, getLevelUpCoins, toggleDecor } from '~/utils/petIsland'
+import { addCoins, buyDecor, getLevelUpCoins, takeVisitGift, toggleDecor } from '~/utils/petIsland'
 import { type PetLevelUnlock, getLevelUnlocksForTransition } from '~/utils/petLevelUnlocks'
 import {
   getPetPersonalityBonus,
@@ -505,6 +506,16 @@ export function usePetStore(options: PetStoreOptions = {}) {
     return true
   }
 
+  // Returns the coins found while visiting a friend; 0 when today's were taken already.
+  function receiveVisitGift(): number {
+    const before = petState.value
+    const island = before && takeVisitGift(before.island, getLocalDateKey())
+    if (!before || !island) return 0
+    commitState({ ...before, island })
+
+    return island.coins - before.island.coins
+  }
+
   function toggleIslandDecor(id: DecorId): void {
     if (petState.value) commitState({ ...petState.value, island: toggleDecor(petState.value.island, id) })
   }
@@ -687,6 +698,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     skipGameGoal,
     buyIslandDecor,
     toggleIslandDecor,
+    receiveVisitGift,
     exportPetBackup,
     importPetBackup,
     resetPet,

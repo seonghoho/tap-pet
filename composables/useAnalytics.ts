@@ -42,6 +42,8 @@ export type AnalyticsEvents = {
   game_started: { source: 'home' | 'challenge' | 'again' }
   game_finished: { score: number, best: boolean, rival: 'none' | 'won' | 'lost' | 'draw' }
   challenge_landed: { has_pet: boolean }
+  island_shared: { result: 'shared' | 'copied', source: 'closet' | 'visit' }
+  island_visited: { has_pet: boolean, gift: boolean }
   sound_toggled: { enabled: boolean }
   outfit_tried: { outfit: PetOutfitId }
   outfit_changed: { outfit: PetOutfitId | 'none' }

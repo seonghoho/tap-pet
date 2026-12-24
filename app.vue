@@ -13,7 +13,7 @@ import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
 import { SEASON_STAMPS } from '~/constants/seasons'
 import { GAME_RECORD_KEY, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
-import { type Challenge, readChallenge, readInviteSpecies, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
+import { type Challenge, type IslandView, readChallenge, readInviteSpecies, readIsland, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
 import type { CareNotificationContent } from '~/composables/useCareNotifications'
 import type { Celebration } from '~/components/CelebrationCard.vue'
 import type { RoundOutcome, RoundWorld } from '~/components/SnackGame.vue'
@@ -53,6 +53,9 @@ const isPlaying = ref(false)
 const isRoundRunning = ref(false)
 // A friend's dare from the link; it opens the game as soon as there is a pet and a world.
 const challenge = ref<Challenge | null>(null)
+// A friend's island, opened from a link they sent.
+const visit = ref<IslandView | null>(null)
+const visitGift = ref(0)
 const gameRecord = ref(normalizeGameRecord(null))
 let afterGame: Celebration | null = null
 let afterCelebration: Celebration | null = null
@@ -99,6 +102,7 @@ onMounted(() => {
   }
   challenge.value = readChallenge(window.location.search, takeChallengerName())
   if (challenge.value) trackEvent('challenge_landed', { has_pet: Boolean(pet.petState.value) })
+  startVisit()
   if (invitedSpecies.value) browsing.value = invitedSpecies.value
   measure()
   window.addEventListener('resize', measure)
@@ -147,28 +151,39 @@ const tabPresentation = computed(() =>
 )
 const backupCode = computed(() => (currentPet.value ? pet.exportPetBackup(shop.entitlements.value) : null))
 const faviconDataUrl = computed(() => svgToDataUrl(tabPresentation.value.faviconSvg))
-const stageStatus = computed<PetStatus>(() => (currentPet.value ? effectiveStatus.value : 'happy'))
-const stageSpecies = computed<PetSpecies>(() => currentPet.value?.species ?? browsing.value)
+const stageStatus = computed<PetStatus>(() => (currentPet.value && !visit.value ? effectiveStatus.value : 'happy'))
+const stageSpecies = computed<PetSpecies>(() => visit.value?.species ?? currentPet.value?.species ?? browsing.value)
+const stageOutfit = computed(() => (visit.value ? visit.value.outfit : currentPet.value ? shownOutfit.value : null))
 const shownOutfit = computed(() => (tryOn.value === undefined ? ownedOutfit.value : tryOn.value))
-const unlockIds = computed(() => getAvailableLevelUnlocks(currentPet.value?.growth.level ?? 1).map((unlock) => unlock.id))
+const unlockIds = computed(() => getAvailableLevelUnlocks((visit.value ?? currentPet.value?.growth)?.level ?? 1).map((unlock) => unlock.id))
 const isWide = computed(() => viewport.value.width >= 860)
 const canClaim = computed(() => pet.dailyGoal.value?.goals.some((goal) => isGoalComplete(goal) && goal.claimedAt === null) ?? false)
 const shownDecor = computed(() => {
   const mood = pet.activeSeason.value?.mood
-  const placed = { ...(mood ? { season: mood } : {}), ...currentPet.value?.island.placed }
+  const placed = { ...(mood ? { season: mood } : {}), ...(visit.value ?? currentPet.value?.island)?.placed }
   const trying = getDecor(tryDecor.value)
 
   return trying ? { ...placed, [trying.slot]: trying.id } : placed
 })
+// What a link to this island would show.
+const ownIsland = computed<IslandView | null>(() => {
+  const own = currentPet.value
+
+  return own && { species: own.species, name: own.name, level: own.growth.level, outfit: ownedOutfit.value, placed: own.island.placed }
+})
 const isDecorating = computed(() => sheet.value === 'closet' && dressing.value === 'island')
 const canvasLabel = computed(() =>
-  currentPet.value
+  visit.value
+    ? messages.value.visit.title.replace('{name}', visit.value.name || messages.value.minigame.someone)
+    : currentPet.value
     ? messages.value.game.canvasLabel.replace('{name}', currentPet.value.name).replace('{status}', messages.value.status.labels[effectiveStatus.value])
     : messages.value.species[browsing.value].label,
 )
 // The part of the screen the interface covers; the camera frames the pet in what is left.
 const insets = computed(() => {
   const { height } = viewport.value
+  // Side room as well, so a phone shows the island from shore to shore.
+  if (visit.value) return { top: 70, right: 44, bottom: 290, left: 44 }
   if (!currentPet.value) {
     return isWide.value
       ? { top: 140, right: 480, bottom: 60, left: 40 }
@@ -189,7 +204,7 @@ const insets = computed(() => {
   return { top: isWide.value ? 100 : 130, right: 0, bottom: isWide.value ? 170 : 190, left: 0 }
 })
 const speech = computed(() =>
-  flashLine.value || pickVoiceLine({
+  flashLine.value || (visit.value && messages.value.visit.hello) || pickVoiceLine({
     pools: messages.value.voice,
     status: effectiveStatus.value,
     hour: new Date().getHours(),
@@ -444,10 +459,27 @@ function say(line: string, ms: number): void {
   }, ms)
 }
 
+function startVisit(): void {
+  const host = readIsland(window.location.search, takeChallengerName())
+  if (!host) return
+  visit.value = host
+  const own = currentPet.value
+  // Your own link shows your island, but has no gift for you.
+  if (own && (own.name !== host.name || own.species !== host.species)) visitGift.value = pet.receiveVisitGift()
+  trackEvent('island_visited', { has_pet: Boolean(own), gift: visitGift.value > 0 })
+}
+
+function endVisit(): void {
+  playSound('tap')
+  visit.value = null
+  flashLine.value = ''
+  window.history.replaceState(window.history.state, '', withoutChallenge(window.location.href))
+}
+
 function handleStroke(): void {
-  if (!currentPet.value) return
+  if (!currentPet.value && !visit.value) return
   playSound('pet')
-  pet.recordPat()
+  if (!visit.value) pet.recordPat()
   const lines = messages.value.voice.petted
   say(lines[strokeCount % lines.length] ?? '', 2200)
   if (strokeCount === 0) trackEvent('pet_patted', {})
@@ -455,7 +487,7 @@ function handleStroke(): void {
 }
 
 watch(
-  () => Boolean(challenge.value && currentPet.value && isWorldLive.value),
+  () => Boolean(challenge.value && !visit.value && currentPet.value && isWorldLive.value),
   (isReady) => {
     if (isReady) openGame()
   },
@@ -571,27 +603,27 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
 </script>
 
 <template>
-  <div class="game" :data-theme="currentPet ? resolvedThemeId : 'light'" :data-sheet="sheet ?? undefined">
+  <div class="game" :data-theme="currentPet || visit ? resolvedThemeId : 'light'" :data-sheet="sheet ?? undefined">
     <template v-if="pet.isReady.value">
       <GameCanvas
         ref="world"
-        :mode="currentPet ? 'home' : 'adopt'"
+        :mode="currentPet || visit ? 'home' : 'adopt'"
         :species="stageSpecies"
         :status="stageStatus"
-        :action="pet.activeReaction.value"
-        :outfit="currentPet ? shownOutfit : null"
-        :name="currentPet?.name"
+        :action="visit ? null : pet.activeReaction.value"
+        :outfit="stageOutfit"
+        :name="visit ? visit.name : currentPet?.name"
         :unlocks="unlockIds"
         :decor="shownDecor"
-        :overview="isDecorating"
-        :night="Boolean(currentPet) && resolvedThemeId === 'dark'"
+        :overview="isDecorating || Boolean(visit)"
+        :night="Boolean(currentPet || visit) && resolvedThemeId === 'dark'"
         :insets="insets"
         :label="canvasLabel"
         @pet="handleStroke"
         @live="isWorldLive = true"
         @unsupported="pet.skipGameGoal()"
       >
-        <template v-if="currentPet && !isHudHidden && !isDecorating && (isWide || !sheet)">
+        <template v-if="visit || (currentPet && !isHudHidden && !isDecorating && (isWide || !sheet))">
           <ul v-if="rewards.length" class="pops" role="status">
             <li v-for="reward in rewards" :key="reward">{{ reward }}</li>
           </ul>
@@ -599,7 +631,10 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         </template>
       </GameCanvas>
 
-      <main v-if="!currentPet">
+      <main v-if="visit" class="hud">
+        <VisitCard :host="visit" :own="ownIsland" :gift="visitGift" @leave="endVisit" />
+      </main>
+      <main v-else-if="!currentPet">
         <AdoptScreen
           :species="browsing"
           :title-mode="effectiveSettings.titleMode"
@@ -716,6 +751,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
                 <button type="button" :aria-pressed="dressing === 'island'" @click="dressing = 'island'">{{ messages.island.tabIsland }}</button>
                 <button type="button" :aria-pressed="dressing === 'outfit'" @click="dressing = 'outfit', tryDecor = null">{{ messages.island.tabOutfit }}</button>
               </div>
+              <IslandShareButton v-if="dressing === 'island' && ownIsland" :island="ownIsland" :label="messages.visit.share" source="closet" />
               <DecorShop v-if="dressing === 'island'" :island="currentPet.island" :trying="tryDecor" :event="pet.activeSeason.value?.id ?? null" @try="tryDecor = $event" @buy="handleBuyDecor" @toggle="handleToggleDecor" />
               <ClosetSheet v-else :species="currentPet.species" :wearing="shownOutfit" :earned="currentPet.season.outfits" :offered="pet.activeSeason.value?.outfit ?? null" @wear="handleWear" />
             </template>

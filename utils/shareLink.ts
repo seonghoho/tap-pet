@@ -1,6 +1,8 @@
 import { perfectScore } from '~/game/snackCatch'
-import type { PetSpecies } from '~/types/pet'
-import { isPetSpecies } from '~/utils/petValidation'
+import { DECOR_SLOTS } from '~/constants/island'
+import type { PetIsland, PetOutfitId, PetSpecies } from '~/types/pet'
+import { getDecor } from '~/utils/petIsland'
+import { isPetOutfitId, isPetSpecies } from '~/utils/petValidation'
 
 // Every shared friend card carries a link back here, so whoever sees the card can
 // adopt the same kind of friend. The UTM tags let PostHog pageviews attribute visits.
@@ -57,7 +59,48 @@ export function readChallenge(search: string, name = ''): Challenge | null {
   const seed = Number(match[1])
   const score = Number(match[2])
   if (seed < 1 || score < 1 || score > perfectScore(seed)) return null
-  return { seed, score, name: [...name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, 12).join('') }
+  return { seed, score, name: cleanName(name) }
+}
+
+function cleanName(name: string): string {
+  return [...name.replace(/[\p{C}\p{Z}]+/gu, ' ').trim()].slice(0, 12).join('')
+}
+
+// All a visitor sees of an island. It travels in the link itself: nothing is stored anywhere,
+// so the visitor sees the island as it was when the link was made.
+export type IslandView = {
+  species: PetSpecies
+  name: string
+  level: number
+  outfit: PetOutfitId | null
+  placed: PetIsland['placed']
+}
+
+const TOP_LEVEL = 999
+
+export function buildIslandUrl(origin: string, island: IslandView): string {
+  const url = new URL(buildShareUrl(origin, island.species))
+  url.searchParams.set('utm_source', 'island')
+  url.searchParams.set('island', [island.level, island.outfit ?? '', ...DECOR_SLOTS.flatMap((slot) => island.placed[slot] ?? [])].join('.'))
+  url.hash = new URLSearchParams({ by: island.name }).toString()
+
+  return url.toString()
+}
+
+// Unknown items are left out rather than refused, so links outlive changes to the shop.
+export function readIsland(search: string, name = ''): IslandView | null {
+  const species = readInviteSpecies(search)
+  const text = new URLSearchParams(search).get('island')
+  if (!species || !text) return null
+  const [level = '', outfit, ...items] = text.split('.')
+  if (!/^\d{1,3}$/.test(level) || Number(level) < 1) return null
+  const placed: PetIsland['placed'] = {}
+  for (const item of items.slice(0, DECOR_SLOTS.length)) {
+    const decor = getDecor(item)
+    if (decor) placed[decor.slot] = decor.id
+  }
+
+  return { species, name: cleanName(name), level: Math.min(Number(level), TOP_LEVEL), outfit: isPetOutfitId(outfit) ? outfit : null, placed }
 }
 
 let challengerName = ''
@@ -74,10 +117,11 @@ export function takeChallengerName(): string {
   return challengerName
 }
 
-// The address without the dare, so a reload does not start it again.
+// The address without the dare or the visit, so a reload does not start it again.
 export function withoutChallenge(href: string): string {
   const url = new URL(href)
   url.searchParams.delete('challenge')
+  url.searchParams.delete('island')
 
   return url.pathname + url.search + url.hash
 }

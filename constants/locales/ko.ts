@@ -502,6 +502,18 @@ export const ko = {
     invalid: '코드가 맞지 않아요. 전부 복사했는지 확인해 주세요.',
     imported: '이사 완료!',
   },
+  visit: {
+    title: '{name}의 섬',
+    hello: '놀러 와 줘서 고마워요!',
+    gift: '방문 선물로 코인 {coins}개를 받았어요.',
+    home: '우리 섬으로 가기',
+    adopt: '나도 친구 데려오기',
+    reply: '우리 섬도 보여주기',
+    share: '친구에게 우리 섬 보여주기',
+    shareText: '{name}의 섬에 놀러 오세요!',
+    copied: '링크를 복사했어요. 친구에게 붙여넣어 주세요.',
+    failed: '링크를 보내지 못했어요. 다시 해볼까요?',
+  },
   season: {
     events: {
       seollal: { name: '설날', greeting: '새해 복 많이 받아요!' },
