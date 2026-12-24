@@ -101,14 +101,18 @@ test('recommended care completes the daily goal and the reward can be claimed on
 
 test('only one care runs at a time', async ({ page }) => {
   await adopt(page)
-  await page.locator('.care--feed').click()
+  // The care only lasts a moment, so click and read inside the page: on a slow machine
+  // it can be over before a click from outside returns.
+  const dock = await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('.care--feed')!.click()
+    await new Promise((resolve) => setTimeout(resolve))
 
-  // Read in one go: the care itself only lasts a moment.
-  const dock = await page.evaluate(() => ({
-    active: document.querySelectorAll('.care--active').length,
-    disabled: document.querySelectorAll('.care:disabled').length,
-    recommended: document.querySelectorAll('.care--recommended').length,
-  }))
+    return {
+      active: document.querySelectorAll('.care--active').length,
+      disabled: document.querySelectorAll('.care:disabled').length,
+      recommended: document.querySelectorAll('.care--recommended').length,
+    }
+  })
   expect(dock).toEqual({ active: 1, disabled: 4, recommended: 0 })
 })
 
