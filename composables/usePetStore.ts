@@ -47,6 +47,7 @@ import {
   resolveDailyGoalForToday,
 } from '~/utils/petDailyGoal'
 import { addAffinityExp, addLevelExp, getAffinityLevel, getAffinityProgress, getLevelProgress } from '~/utils/petGrowth'
+import { getActiveSeason, stampSeason } from '~/utils/petSeason'
 import { addCoins, buyDecor, getLevelUpCoins, toggleDecor } from '~/utils/petIsland'
 import { type PetLevelUnlock, getLevelUnlocksForTransition } from '~/utils/petLevelUnlocks'
 import {
@@ -129,6 +130,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
 
     return getPetStatus(petState.value.stats, petState.value.lastPlayedAt, now.value)
   })
+  const activeSeason = computed(() => getActiveSeason(now.value))
   const dailyGoal = computed(() => {
     if (!petState.value) return null
 
@@ -317,7 +319,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
         resolvedAt,
       )
 
-      commitState({
+      const caredState: PetState = {
         ...previousState,
         stats: result.stats,
         growth: result.growth,
@@ -326,7 +328,9 @@ export function usePetStore(options: PetStoreOptions = {}) {
         streak: recordStreakCare(previousState.streak, resolvedAt),
         island: addCoins(previousState.island, getLevelUpCoins(previousState.growth.level, result.growth.level)),
         lastPlayedAt: action === 'play' ? resolvedAt : previousState.lastPlayedAt,
-      })
+      }
+      const stamped = stampSeason(caredState, resolvedAt)
+      commitState(stamped?.state ?? caredState)
       if (latestActionRunId.value === actionRunId) {
         const revealFeedback = personalityReveal ?? pendingPersonalityReveal.value ?? undefined
         lastCareFeedback.value = {
@@ -341,6 +345,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
           levelUnlocks: getLevelUnlocksForTransition(previousState.growth.level, result.growth.level),
           personalityReveal: revealFeedback,
           personalityBonus: personalityBonus ?? undefined,
+          season: stamped ? { stamps: stamped.stamps, gift: stamped.gift } : undefined,
         }
         pendingPersonalityReveal.value = null
       } else if (personalityReveal) {
@@ -647,6 +652,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     draftThemeId: readonly(draftThemeId),
     isReady: readonly(isReady),
     petStatus,
+    activeSeason,
     dailyGoal,
     streakInfo,
     recommendedCareAction,

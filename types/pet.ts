@@ -2,7 +2,19 @@ import type { AppLocale } from '~/types/i18n'
 
 export type PetSpecies = 'cat' | 'dog' | 'hedgehog' | 'rabbit' | 'penguin' | 'hamster'
 
-export type PetOutfitId = 'party-hat' | 'ribbon' | 'scarf' | 'glasses'
+export type PetOutfitId =
+  | 'party-hat'
+  | 'ribbon'
+  | 'scarf'
+  | 'glasses'
+  | 'gat'
+  | 'flower-crown'
+  | 'straw-hat'
+  | 'saekdong'
+  | 'pumpkin-hat'
+  | 'santa-hat'
+
+export type SeasonEventId = 'seollal' | 'blossom' | 'summer' | 'chuseok' | 'harvest' | 'christmas'
 
 export type PetNeedStatus = 'fine' | 'hungry' | 'sleepy' | 'dirty' | 'bored'
 export type PetDisplayStatus = PetNeedStatus | 'happy' | 'excited'
@@ -110,6 +122,8 @@ export type PetCareFeedback = {
     reasonActionCounts: Record<PetAction, number>
   }
   personalityBonus?: PetPersonalityBonus
+  // Set when this care earned a season stamp.
+  season?: { stamps: number, gift: PetSeasonGift | null }
 }
 
 export type PetReturnReportBucket = 'short' | 'medium' | 'long' | 'capped'
@@ -175,12 +189,32 @@ export type DecorId =
   | 'sky-balloon'
   | 'sky-rainbow'
   | 'sky-whale'
+  | 'garden-tteokguk'
+  | 'garden-tulips'
+  | 'garden-watermelon'
+  | 'sky-moon'
+  | 'yard-pumpkins'
+  | 'yard-tree'
 
 export type PetIsland = {
   coins: number
   owned: readonly DecorId[]
   placed: Partial<Record<DecorSlot, DecorId>>
 }
+
+export type PetSeason = {
+  // The event these stamps belong to, e.g. christmas-2026.
+  key: string | null
+  stamps: number
+  lastStampOn: string | null
+  // Season clothes earned so far, from every event.
+  outfits: readonly PetOutfitId[]
+}
+
+export type PetSeasonGift =
+  | { kind: 'decor', decor: DecorId }
+  | { kind: 'outfit', outfit: PetOutfitId }
+  | { kind: 'coins', coins: number }
 
 export type PetLevelUnlockId =
   | 'room-frame'
@@ -213,6 +247,7 @@ export type PetState = {
   personality: PetPersonalityState
   streak: PetStreak
   island: PetIsland
+  season: PetSeason
   lastUpdatedAt: number
   lastPlayedAt: number
 }

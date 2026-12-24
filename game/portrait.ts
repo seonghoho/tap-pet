@@ -1,6 +1,7 @@
 // Still pictures of the 3D friends: share cards, dressed-up tab icons, thumbnails.
 import { NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, PCFSoftShadowMap } from 'three'
 import type { PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
+import { HAT_HEIGHT } from './outfits'
 import { PetModel } from './pet'
 import { lightScene } from './stage'
 
@@ -33,7 +34,7 @@ export function renderPortrait(input: PortraitInput): string {
     pet.update(1 / 60, 0, { mood: status, action: null, walk: 0, look: { x: 0, y: 0 }, petted: false, cheering, still: true })
   }
   pet.root.rotation.y = turn
-  const tall = species === 'rabbit' ? 0.42 : outfit === 'party-hat' ? 0.4 : 0
+  const tall = Math.max(species === 'rabbit' ? 0.42 : 0, outfit ? HAT_HEIGHT[outfit] ?? 0 : 0)
   const view = crop === 'head'
     ? { y: 1.53 + tall * 0.42, height: 2.0 + tall * 0.95 }
     : { y: 1.2 + tall * 0.5, height: 2.75 + tall }

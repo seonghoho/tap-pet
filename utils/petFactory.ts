@@ -9,6 +9,7 @@ import { createPetActionLimit } from '~/utils/petActionLimit'
 import { createDailyGoal } from '~/utils/petDailyGoal'
 import { createIsland } from '~/utils/petIsland'
 import { createPetPersonalityState } from '~/utils/petPersonality'
+import { createPetSeason } from '~/utils/petSeason'
 import { createPetStreak } from '~/utils/petStreak'
 
 export function createInitialPetState(
@@ -33,6 +34,7 @@ export function createInitialPetState(
     personality: createPetPersonalityState(),
     streak: createPetStreak(),
     island: createIsland(),
+    season: createPetSeason(),
     lastUpdatedAt: now,
     lastPlayedAt: now,
   }

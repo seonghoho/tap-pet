@@ -1,5 +1,7 @@
 import type { BufferGeometry } from 'three'
 import { describe, expect, it } from 'vitest'
+import { SEASON_OUTFITS } from '~/constants/seasons'
+import { PACK_OUTFITS } from '~/constants/shop'
 import { createOutfit } from '~/game/outfits'
 import { distanceAt, frontSurface, sculpt, type Sculpture } from '~/game/sculpt'
 import { SPECIES } from '~/game/species'
@@ -60,7 +62,7 @@ describe('the six friends', () => {
       expect(openEdges(geometry)).toBe(0)
     }
 
-    for (const outfit of ['party-hat', 'ribbon', 'scarf', 'glasses'] as const) {
+    for (const outfit of [...PACK_OUTFITS, ...SEASON_OUTFITS]) {
       const made = createOutfit(outfit, spec, species)
       expect((made.head ?? made.body)!.children.length).toBeGreaterThan(0)
     }

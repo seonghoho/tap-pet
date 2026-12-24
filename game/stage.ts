@@ -20,6 +20,7 @@ import {
 import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { Particles, createBall, createPillow, createRainCloud, createSnack, createStar, createStormCloud } from './effects'
 import { furClock, thinFur } from './fur'
+import { HAT_HEIGHT } from './outfits'
 import { PetModel, type Quality } from './pet'
 import { type DropKind, type RoundEvent, LANE, SnackRound } from './snackCatch'
 import { SPECIES } from './species'
@@ -378,10 +379,11 @@ export class GameStage {
       || ray.ray.intersectsSphere(new Sphere(new Vector3(centre.x, centre.y + 0.5, centre.z), 0.65))
   }
 
-  // Where speech bubbles point: just over the crown, in CSS pixels.
+  // Where speech bubbles point: just over the crown, or the hat, in CSS pixels.
   headOnScreen(): { x: number, y: number } {
     const rect = this.canvas.getBoundingClientRect()
-    const point = new Vector3(this.spot.position.x, this.spot.position.y + 2.45, this.spot.position.z).project(this.camera)
+    const hat = this.outfit ? (HAT_HEIGHT[this.outfit] ?? 0) * 1.6 : 0
+    const point = new Vector3(this.spot.position.x, this.spot.position.y + 2.45 + hat, this.spot.position.z).project(this.camera)
 
     return { x: rect.left + ((point.x + 1) / 2) * rect.width, y: rect.top + ((1 - point.y) / 2) * rect.height }
   }

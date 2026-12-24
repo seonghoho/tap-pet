@@ -10,6 +10,7 @@ import { createInitialPetState } from '~/utils/petFactory'
 import { recordPersonalityCareAction } from '~/utils/petPersonality'
 import { addCoins, getLevelUpCoins } from '~/utils/petIsland'
 import { getPetStatus } from '~/utils/petStatus'
+import { canWear, stampSeason } from '~/utils/petSeason'
 import { recordStreakCare } from '~/utils/petStreak'
 import { parseStoredPetState, toStoredPetState } from '~/utils/petValidation'
 
@@ -45,21 +46,19 @@ export function careFor(state: PetState, action: PetAction, now: number): CareOu
 
   const result = applyCareAction({ stats: state.stats, growth: state.growth, action })
 
-  return {
-    ok: true,
-    gainedExp: result.gainedExp,
-    state: {
-      ...state,
-      stats: result.stats,
-      growth: result.growth,
-      actionLimit,
-      personality: recordPersonalityCareAction(state.personality, action, now),
-      streak: recordStreakCare(state.streak, now),
-      island: addCoins(state.island, getLevelUpCoins(state.growth.level, result.growth.level)),
-      lastPlayedAt: action === 'play' ? now : state.lastPlayedAt,
-      lastUpdatedAt: now,
-    },
+  const cared: PetState = {
+    ...state,
+    stats: result.stats,
+    growth: result.growth,
+    actionLimit,
+    personality: recordPersonalityCareAction(state.personality, action, now),
+    streak: recordStreakCare(state.streak, now),
+    island: addCoins(state.island, getLevelUpCoins(state.growth.level, result.growth.level)),
+    lastPlayedAt: action === 'play' ? now : state.lastPlayedAt,
+    lastUpdatedAt: now,
   }
+
+  return { ok: true, gainedExp: result.gainedExp, state: stampSeason(cared, now)?.state ?? cared }
 }
 
 export function statusOf(state: PetState, now: number): PetStatus {
@@ -70,9 +69,11 @@ export function remainingCare(state: PetState, now: number): number {
   return getActionLimitInfo(state.actionLimit, now).remaining
 }
 
-// Same rule as the website: an outfit shows only while the outfit pack is owned.
+// Same rule as the website: an outfit shows only while its pack is owned or once it is earned.
 export function visibleOutfit(state: PetState, entitlements: readonly Entitlement[]): PetOutfitId | null {
-  return ownsProduct(entitlements, 'outfit-pack') ? state.settings.outfit ?? null : null
+  const { outfit } = state.settings
+
+  return outfit && canWear(outfit, state.season.outfits, ownsProduct(entitlements, 'outfit-pack')) ? outfit : null
 }
 
 export function wearOutfit(state: PetState, outfit: PetOutfitId | null, now: number): PetState {

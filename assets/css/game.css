@@ -1926,6 +1926,72 @@ textarea:focus {
   list-style: none;
 }
 
+.stamps {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.stamp {
+  display: grid;
+  font-weight: 700;
+  gap: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.stamp small {
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.stamp__face {
+  align-self: start;
+  aspect-ratio: 1;
+  background: var(--paper-deep);
+  border-radius: 50%;
+  display: grid;
+  justify-self: center;
+  max-width: 64px;
+  overflow: hidden;
+  place-items: center;
+  width: 100%;
+}
+
+.stamp__face svg {
+  fill: var(--ink-soft);
+  opacity: 0.25;
+  width: 56%;
+}
+
+.stamp__face img {
+  display: block;
+  height: 100%;
+  object-fit: contain;
+  padding: 6%;
+  width: 100%;
+}
+
+.stamp--got .stamp__face {
+  background: var(--sun);
+}
+
+.stamp--got svg {
+  fill: #4b2f4f;
+  opacity: 0.85;
+}
+
+.closet__title {
+  font-size: 18px;
+}
+
 .goal {
   align-items: center;
   background: var(--paper-deep);

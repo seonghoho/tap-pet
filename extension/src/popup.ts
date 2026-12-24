@@ -1,6 +1,6 @@
 // Toolbar popup: see the pet, care for it, or move it between the website and the extension.
 import { getSuggestedName, isSuggestedName } from '~/constants/petNames'
-import { PET_OUTFITS } from '~/constants/shop'
+import { PACK_OUTFITS } from '~/constants/shop'
 import type { PetAction, PetOutfitId, PetSpecies, PetState, PetStatus } from '~/types/pet'
 import { type Entitlement, mergeEntitlements, normalizeEntitlements, ownsProduct } from '~/utils/entitlements'
 import { getPetFace } from '~/utils/petArt'
@@ -215,19 +215,23 @@ function renderMore(state: PetState): HTMLElement {
     void applyBackup(backup)
   })
 
-  if (ownsProduct(entitlements, 'outfit-pack')) details.append(renderOutfits(state))
+  const outfits = [
+    ...(ownsProduct(entitlements, 'outfit-pack') ? PACK_OUTFITS : []),
+    ...state.season.outfits,
+  ]
+  if (outfits.length > 0) details.append(renderOutfits(state, outfits))
   details.append(notify, backupTitle, backupHint, copy, input, importButton, notice)
 
   return details
 }
 
-function renderOutfits(state: PetState): HTMLElement {
+function renderOutfits(state: PetState, outfits: readonly PetOutfitId[]): HTMLElement {
   const group = el('div', 'outfits')
   group.append(el('strong', 'more__title', messages.shop.outfitHeading))
   const list = el('div', 'outfits__list')
   const current = state.settings.outfit ?? null
 
-  for (const outfit of [null, ...PET_OUTFITS] as (PetOutfitId | null)[]) {
+  for (const outfit of [null, ...outfits]) {
     const label = outfit ? messages.shop.outfits[outfit] : messages.shop.outfitNone
     const option = el('button', `outfits__option${outfit === current ? ' outfits__option--active' : ''}`)
     option.type = 'button'

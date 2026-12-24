@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { DECOR, DECOR_SLOTS } from '~/constants/island'
-import type { DecorId, PetIsland } from '~/types/pet'
+import { DECOR_STAMP } from '~/constants/seasons'
+import type { DecorId, PetIsland, SeasonEventId } from '~/types/pet'
 
 // Things for the island, bought with coins. Tapping one shows it on the island at once.
 const props = defineProps<{
   island: PetIsland
   // The item being looked at but not bought yet.
   trying: DecorId | null
+  // The season event going on, if any: its gift is on show until it is earned.
+  event: SeasonEventId | null
 }>()
 
 const emit = defineEmits<{
@@ -21,7 +24,7 @@ const copy = computed(() => messages.value.island)
 const groups = computed(() =>
   DECOR_SLOTS.map((slot) => ({
     slot,
-    items: DECOR.filter((decor) => decor.slot === slot).map((decor) => {
+    items: DECOR.filter((decor) => decor.slot === slot && (!decor.event || decor.event === props.event || props.island.owned.includes(decor.id))).map((decor) => {
       const isOwned = props.island.owned.includes(decor.id)
 
       return {
@@ -54,7 +57,8 @@ function choose(id: DecorId, isOwned: boolean): void {
   <p v-if="!offer" class="closet__hint">{{ copy.hint }}</p>
   <div v-else class="offer" role="status">
     <strong>{{ offer.name }}</strong>
-    <button v-if="offer.missing === 0" class="button button--main button--small offer__buy" type="button" @click="emit('buy', offer.id)">
+    <span v-if="offer.event">{{ messages.season.locked.replace('{count}', String(DECOR_STAMP)) }}</span>
+    <button v-else-if="offer.missing === 0" class="button button--main button--small offer__buy" type="button" @click="emit('buy', offer.id)">
       <img src="/ui/coin.webp" alt="">{{ copy.buy.replace('{price}', String(offer.price)) }}
     </button>
     <span v-else>{{ copy.missing.replace('{coins}', String(offer.missing)) }}</span>
@@ -74,6 +78,7 @@ function choose(id: DecorId, isOwned: boolean): void {
         <img class="photo" :src="`/ui/decor/${item.id}.webp`" alt="">
         <span>{{ copy.items[item.id] }}</span>
         <small v-if="item.isOwned">{{ item.isOut ? copy.out : copy.stored }}</small>
+        <small v-else-if="item.event">{{ messages.season.price.replace('{count}', String(DECOR_STAMP)) }}</small>
         <small v-else class="price"><img src="/ui/coin.webp" alt="">{{ item.price }}</small>
       </button>
     </div>

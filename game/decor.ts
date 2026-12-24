@@ -276,6 +276,197 @@ function whale(): Decoration {
   }
 }
 
+// Gifts of the season events. -------------------------------------------------------------
+
+function tteokguk(): Decoration {
+  const table = clay([
+    { at: [0, 0.27, 0], r: [0.68, 0.045, 0.46] },
+    ...[[0.42, 0.24], [-0.42, 0.24], [0.42, -0.24], [-0.42, -0.24]].map(([x, z]): Blob => ({ at: [x!, 0.22, z!], r: 0.055, to: [x! * 1.12, 0.02, z! * 1.12], r2: 0.045, melt: 0.04 })),
+  ], '#b5744d', 0.032)
+  const bowl = clay([
+    { at: [-0.14, 0.43, 0], r: [0.31, 0.17, 0.29] },
+    { at: [-0.14, 0.6, 0], r: [0.29, 0.13, 0.27], carve: true, melt: 0.03 },
+  ], '#fbfbff', 0.028, [{ at: [-0.14, 0.42, 0], r: [0.6, 0.022, 0.6], color: '#7fa8ee', soft: 0.01 }])
+  const soup = place(new Mesh(new CylinderGeometry(0.25, 0.25, 0.03, 32), solid('#fff0cf', 0.4)), -0.14, 0.51, 0)
+  soup.scale.z = 0.93
+  const cakes = clay([[-0.25, 0.06], [-0.1, 0.11], [-0.02, -0.02], [-0.18, -0.1], [-0.13, 0.0]].map(([x, z], i): Blob => ({ at: [x!, 0.535 + (i === 4 ? 0.02 : 0), z!], r: [0.075, 0.024, 0.052], melt: 0.006 })), '#ffffff', 0.018)
+  const topping = clay([
+    { at: [-0.22, 0.57, -0.02], r: 0.016, to: [-0.08, 0.575, 0.05], r2: 0.016 },
+    { at: [-0.2, 0.57, 0.05], r: 0.016, to: [-0.06, 0.575, -0.03], r2: 0.016 },
+  ], '#ffc93d', 0.014)
+  const green = clay([[-0.05, 0.07], [-0.24, -0.06], [-0.13, -0.07]].map(([x, z]): Blob => ({ at: [x!, 0.56, z!], r: 0.02 })), '#6dc26a', 0.014)
+  // A lucky pouch, tied shut.
+  const pouch = clay([
+    { at: [0.38, 0.42, 0.06], r: [0.15, 0.13, 0.12] },
+    { at: [0.38, 0.57, 0.06], r: [0.11, 0.05, 0.09], melt: 0.05 },
+  ], '#ff5a70', 0.022, [{ at: [0.38, 0.42, 0.2], r: [0.05, 0.05, 0.06], color: '#ffd75e', soft: 0.012 }])
+  const cord = place(new Mesh(new TorusGeometry(0.085, 0.016, 10, 28), solid('#ffd75e')), 0.38, 0.535, 0.06)
+  cord.rotation.x = Math.PI / 2
+
+  return { root: group(table, bowl, soup, cakes, topping, green, pouch, cord) }
+}
+
+function tulips(): Decoration {
+  const heads: Group[] = []
+  const root = group(clay([{ at: [0, 0.02, 0], r: [0.66, 0.07, 0.36] }], '#b98a66', 0.035))
+  const colors = ['#ff7d9c', '#ffd04f', '#ffffff', '#c79bff', '#ff9e6b']
+  ;[[-0.46, 0.02], [-0.25, 0.17], [-0.2, -0.14], [0.02, 0.05], [0.24, -0.12], [0.27, 0.17], [0.48, 0.01]].forEach(([x, z], i) => {
+    const height = 0.36 + ((i * 5) % 7) * 0.026
+    const flower = group(
+      clay([
+        { at: [0, 0, 0], r: 0.018, to: [0, height, 0], r2: 0.016 },
+        { at: [0.03, 0.05, 0], r: 0.03, to: [0.12, 0.24, 0.03], r2: 0.012, melt: 0.02 },
+        { at: [-0.03, 0.05, 0], r: 0.03, to: [-0.11, 0.2, 0.03], r2: 0.012, melt: 0.02 },
+      ], '#7cc56c', 0.02),
+      clay([
+        { at: [0, height + 0.06, 0], r: [0.092, 0.095, 0.085] },
+        ...[0, 1, 2].map((p): Blob => ({ at: [Math.sin(p * 2.1) * 0.045, height + 0.1, Math.cos(p * 2.1) * 0.045], r: 0.05, to: [Math.sin(p * 2.1) * 0.06, height + 0.19, Math.cos(p * 2.1) * 0.06], r2: 0.018, melt: 0.02 })),
+      ], colors[i % colors.length]!, 0.02),
+    )
+    flower.position.set(x!, 0.04, z!)
+    heads.push(flower)
+    root.add(flower)
+  })
+
+  return { root, update: (time) => heads.forEach((head, i) => { head.rotation.z = Math.sin(time * 1.3 + i * 0.8) * 0.07 }) }
+}
+
+function watermelon(): Decoration {
+  const cloth = clay([{ at: [0, 0.02, 0], r: [0.74, 0.045, 0.46] }], '#fff7f0', 0.035, [-0.5, -0.17, 0.17, 0.5].map((x) => ({
+    at: [x, 0.05, 0] as const, r: [0.08, 0.3, 1] as const, color: '#7fd0f5', soft: 0.02,
+  })))
+  const pole = clay([{ at: [-0.3, 0.05, -0.18], r: 0.024, to: [-0.18, 1.12, -0.16], r2: 0.02 }], '#fff3dd', 0.02)
+  const shade = clay([
+    { at: [0, 0, 0], r: [0.62, 0.32, 0.62] },
+    { at: [0, -0.2, 0], r: [0.72, 0.24, 0.72], carve: true, melt: 0.03 },
+  ], '#ff7f8f', 0.035, [-0.4, 0, 0.4].map((x) => ({ at: [x, 0.1, 0] as const, r: [0.1, 1, 1] as const, color: '#fffaf2', soft: 0.02 })))
+  shade.position.set(-0.17, 1.02, -0.16)
+  shade.rotation.z = -0.12
+  const melon = clay([{ at: [-0.24, 0.24, 0.02], r: [0.24, 0.21, 0.21] }], '#4fae5e', 0.026, [-0.4, -0.24, -0.08].map((x) => ({
+    at: [x, 0.24, 0.02] as const, r: [0.022, 0.5, 0.5] as const, color: '#2f7f45', soft: 0.02,
+  })))
+  const slice = clay([
+    { at: [0, 0, 0], r: [0.3, 0.3, 0.07] },
+    { at: [0, 0.3, 0], r: [0.5, 0.29, 0.3], carve: true, melt: 0.01 },
+  ], '#ff5d6c', 0.02, [
+    { at: [0, -0.01, 0], r: [0.265, 0.265, 0.5], color: '#ff5d6c', soft: 0.01 },
+    ...[[-0.13, -0.08], [0, -0.1], [0.13, -0.08], [-0.06, -0.18], [0.07, -0.18]].map(([x, y]) => ({ at: [x!, y!, 0] as const, r: [0.014, 0.022, 0.2] as const, color: '#4a2b3f', soft: 0.008 })),
+  ])
+  const rind = place(new Mesh(new TorusGeometry(0.29, 0.034, 12, 40, Math.PI), solid('#5fbf6a')), 0, 0, 0)
+  rind.rotation.z = Math.PI
+  const cut = group(slice, rind)
+  cut.position.set(0.3, 0.36, 0.1)
+  cut.rotation.set(-0.12, -0.2, 0.08)
+
+  return { root: group(cloth, pole, shade, melon, cut) }
+}
+
+function moon(): Decoration {
+  const disc = clay([{ at: [0, 0, 0], r: 0.92 }], '#ffe58a', 0.05, [
+    { at: [0.42, 0.42, 0.7], r: [0.18, 0.15, 0.3], color: '#ffd663', soft: 0.05 },
+    { at: [-0.5, 0.3, 0.7], r: [0.12, 0.1, 0.3], color: '#ffd663', soft: 0.04 },
+    { at: [0.5, -0.32, 0.7], r: [0.13, 0.11, 0.3], color: '#ffd663', soft: 0.04 },
+    { at: [0.2, 0.12, 0.9], r: [0.075, 0.095, 0.2], color: '#5b3a34', soft: 0.02, mirror: true },
+    { at: [0.36, -0.04, 0.86], r: [0.1, 0.06, 0.2], color: '#ffa98a', soft: 0.05, mirror: true },
+  ])
+  const glow = disc.material as MeshStandardMaterial
+  glow.emissive.set('#ffcf5a')
+  glow.emissiveIntensity = 0.38
+  const cloud = clay([
+    { at: [0, 0, 0], r: [0.62, 0.2, 0.3] },
+    { at: [-0.36, 0.1, 0], r: 0.22, melt: 0.1 },
+    { at: [0.3, 0.1, 0], r: 0.25, melt: 0.1 },
+    { at: [0.7, -0.04, 0], r: [0.3, 0.14, 0.22], melt: 0.1 },
+  ], '#ffffff', 0.05)
+  // The rabbit of the moon, come out to look.
+  const bunny = clay([
+    { at: [0, 0.14, 0], r: [0.17, 0.17, 0.15] },
+    { at: [0, 0.4, 0.02], r: [0.18, 0.16, 0.15], melt: 0.05 },
+    { at: [0.07, 0.52, 0], r: 0.04, to: [0.1, 0.76, 0], r2: 0.045, melt: 0.04 },
+    { at: [-0.07, 0.52, 0], r: 0.04, to: [-0.12, 0.74, 0], r2: 0.045, melt: 0.04 },
+  ], '#fffdfd', 0.024, face(0.41, 0.17, 0.065, 0.02))
+  bunny.position.set(-0.1, 0.12, 0.05)
+  const float = group(cloud, bunny)
+  float.position.set(0.62, -0.86, 0.75)
+
+  return {
+    root: group(disc, float),
+    update(time) {
+      float.position.x = 0.62 + Math.sin(time * 0.35) * 0.12
+      bunny.position.y = 0.12 + Math.abs(Math.sin(time * 1.6)) * 0.06
+    },
+  }
+}
+
+function pumpkins(): Decoration {
+  const pumpkin = (size: number, color: string): Mesh => clay(Array.from({ length: 9 }, (_, i): Blob => ({
+    at: [Math.cos(i * 0.698 + 0.35) * size * 0.55, size * 0.78, Math.sin(i * 0.698 + 0.35) * size * 0.55], r: [size * 0.52, size * 0.78, size * 0.52], melt: 0.012,
+  })), color, 0.03)
+  const stem = (size: number): Mesh => clay([{ at: [0, size * 1.45, 0], r: 0.045, to: [0.04, size * 1.45 + 0.14, 0], r2: 0.032 }], '#86ac58', 0.022)
+  // The big one is a lantern with a smile.
+  const big = group(pumpkin(0.36, '#ff9a3d'), stem(0.36), clay([
+    { at: [0.13, 0.34, 0.375], r: [0.04, 0.055, 0.03] },
+    { at: [-0.13, 0.34, 0.375], r: [0.04, 0.055, 0.03] },
+    { at: [-0.09, 0.22, 0.385], r: 0.018, to: [0, 0.185, 0.395], r2: 0.02 },
+    { at: [0, 0.185, 0.395], r: 0.02, to: [0.09, 0.22, 0.385], r2: 0.018 },
+  ], '#fff2a8', 0.018))
+  const lit = (big.children[2] as Mesh).material as MeshStandardMaterial
+  lit.emissive.set('#ffd23f')
+  lit.emissiveIntensity = 0.8
+  big.position.set(-0.12, 0, 0)
+  const small = group(pumpkin(0.2, '#ffc063'), stem(0.2))
+  small.position.set(0.42, 0, 0.14)
+  const pale = group(pumpkin(0.16, '#fff0d8'), stem(0.16))
+  pale.position.set(0.22, 0, 0.42)
+  const leaves = clay([[-0.55, 0.3], [0.6, -0.15], [-0.35, 0.5]].map(([x, z]): Blob => ({ at: [x!, 0.03, z!], r: [0.11, 0.022, 0.08], melt: 0.005 })), '#ee7f3e', 0.02)
+  const light = new PointLight('#ffb04a', 0, 4, 1.5)
+  light.position.set(-0.1, 0.45, 0.75)
+
+  return { root: group(big, small, pale, leaves, light), glow: { light, power: 3.2 } }
+}
+
+function christmasTree(): Decoration {
+  const tree = clay([
+    { at: [0, 0.32, 0], r: 0.42, to: [0, 0.62, 0], r2: 0.14 },
+    { at: [0, 0.62, 0], r: 0.32, to: [0, 0.9, 0], r2: 0.1, melt: 0.03 },
+    { at: [0, 0.92, 0], r: 0.21, to: [0, 1.18, 0], r2: 0.04, melt: 0.03 },
+  ], '#58b87a', 0.032, [
+    { at: [0, 1.2, 0], r: [0.17, 0.12, 0.2], color: '#ffffff', soft: 0.04 },
+    { at: [-0.24, 0.82, 0.16], r: [0.15, 0.08, 0.2], color: '#ffffff', soft: 0.04 },
+    { at: [0.3, 0.56, 0.2], r: [0.15, 0.08, 0.2], color: '#ffffff', soft: 0.04 },
+  ])
+  const trunk = place(new Mesh(new CylinderGeometry(0.09, 0.11, 0.2, 16), solid('#a9714f')), 0, 0.05, 0)
+  const bulbs = ['#ff5f74', '#ffd34f', '#6bc4ff', '#ff9fd0'].map((color) => new MeshStandardMaterial({ color, roughness: 0.35, emissive: color, emissiveIntensity: 0.3 }))
+  const balls = ([[0.02, 0.4, 0.42], [0.28, 0.36, 0.33], [-0.27, 0.42, 0.33], [0.12, 0.7, 0.31], [-0.15, 0.66, 0.3], [0.05, 0.98, 0.2], [0.27, 0.72, 0.16], [-0.1, 0.92, 0.18]] as const).map(([x, y, z], i) => place(new Mesh(new SphereGeometry(0.055, 16, 12), bulbs[i % 4]!), x, y, z))
+  const star = clay(Array.from({ length: 5 }, (_, i): Blob => ({
+    at: [0, 0, 0], r: 0.05, to: [Math.sin(i * 1.257) * 0.13, Math.cos(i * 1.257) * 0.13, 0], r2: 0.022, melt: 0.03,
+  })), '#ffd23f', 0.018)
+  star.position.set(0, 1.29, 0.02)
+  const gold = star.material as MeshStandardMaterial
+  gold.emissive.set('#ffbf2e')
+  gold.emissiveIntensity = 0.5
+  const gift = (color: string, tie: string, size: number, x: number, z: number): Mesh => {
+    const box = clay([{ at: [0, size, 0], r: [size, size, size] }, { at: [size * 0.45, size, size * 0.45], r: size * 0.72, melt: 0.05 }, { at: [-size * 0.45, size, size * 0.45], r: size * 0.72, melt: 0.05 }, { at: [0, size * 2, 0], r: [size * 0.5, size * 0.25, size * 0.3], melt: 0.02 }], color, 0.02, [
+      { at: [0, size, 0], r: [size * 0.2, 1, 1], color: tie, soft: 0.01 },
+      { at: [0, size * 2.1, 0], r: [1, size * 0.35, 1], color: tie, soft: 0.01 },
+    ])
+    box.position.set(x, 0, z)
+
+    return box
+  }
+  const light = new PointLight('#ffd98a', 0, 4, 1.5)
+  light.position.set(0, 0.8, 0.8)
+
+  return {
+    root: group(trunk, tree, ...balls, star, gift('#ff7d8a', '#fff6ec', 0.13, 0.46, 0.3), gift('#7fb8ff', '#ffe27a', 0.1, -0.44, 0.38), light),
+    update(time) {
+      bulbs.forEach((bulb, i) => { bulb.emissiveIntensity = 0.3 + Math.max(0, Math.sin(time * 2 + i * 1.6)) * 0.55 })
+      star.rotation.y = Math.sin(time * 0.9) * 0.5
+    },
+    glow: { light, power: 3 },
+  }
+}
+
 const BUILDERS: Partial<Record<DecorId, () => Decoration>> = {
   'garden-picnic': picnic,
   'garden-pond': pond,
@@ -286,6 +477,12 @@ const BUILDERS: Partial<Record<DecorId, () => Decoration>> = {
   'sky-balloon': balloon,
   'sky-rainbow': rainbow,
   'sky-whale': whale,
+  'garden-tteokguk': tteokguk,
+  'garden-tulips': tulips,
+  'garden-watermelon': watermelon,
+  'sky-moon': moon,
+  'yard-pumpkins': pumpkins,
+  'yard-tree': christmasTree,
 }
 
 export function buildDecor(id: DecorId): Decoration | null {

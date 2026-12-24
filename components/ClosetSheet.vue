@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { PET_OUTFITS, PREMIUM_TITLE_IDS, SHOP_PRODUCTS, SHOP_PRODUCT_IDS, type ShopProductId } from '~/constants/shop'
+import { SEASON_OUTFITS, SEASON_STAMPS } from '~/constants/seasons'
+import { PACK_OUTFITS, PREMIUM_TITLE_IDS, SHOP_PRODUCTS, SHOP_PRODUCT_IDS, type ShopProductId } from '~/constants/shop'
 import { getDisguiseTitleLabel } from '~/constants/titles'
 import type { PetOutfitId, PetSpecies } from '~/types/pet'
 
@@ -8,6 +9,9 @@ const props = defineProps<{
   species: PetSpecies
   // What the pet is wearing on the island right now, tried on or owned.
   wearing: PetOutfitId | null
+  // Season clothes: already earned, and the one to earn right now.
+  earned: readonly PetOutfitId[]
+  offered: PetOutfitId | null
 }>()
 
 const emit = defineEmits<{
@@ -20,9 +24,16 @@ const purchases = usePurchases()
 const orderId = ref('')
 const restoreNotice = ref('')
 const isRestoring = ref(false)
-const outfits: (PetOutfitId | null)[] = [null, ...PET_OUTFITS]
 const ownsOutfits = computed(() => shop.owns('outfit-pack'))
+const groups = computed(() => [
+  { label: messages.value.shop.outfitHeading, outfits: [null, ...PACK_OUTFITS] as (PetOutfitId | null)[] },
+  // Everything earned so far, and what this season has to offer.
+  { label: messages.value.season.clothes, outfits: SEASON_OUTFITS.filter((outfit) => props.earned.includes(outfit) || outfit === props.offered) },
+].filter((group) => group.outfits.length > 0))
 const hint = computed(() => {
+  if (props.wearing && SEASON_OUTFITS.includes(props.wearing)) {
+    return props.earned.includes(props.wearing) ? '' : messages.value.season.tryOnHint.replace('{count}', String(SEASON_STAMPS))
+  }
   if (ownsOutfits.value) return ''
 
   return props.wearing ? messages.value.game.tryOnLocked : messages.value.game.tryOnHint
@@ -57,19 +68,23 @@ async function restore(): Promise<void> {
 </script>
 
 <template>
-  <div class="closet" role="group" :aria-label="messages.shop.outfitHeading">
-    <button
-      v-for="outfit in outfits"
-      :key="outfit ?? 'none'"
-      class="closet__item"
-      type="button"
-      :aria-pressed="wearing === outfit"
-      @click="emit('wear', outfit)"
-    >
-      <img class="photo" :src="outfit ? `/pets/dressed/${species}-${outfit}.webp` : `/pets/${species}.webp`" alt="">
-      <span>{{ outfit ? messages.shop.outfits[outfit] : messages.shop.outfitNone }}</span>
-    </button>
-  </div>
+  <template v-for="group in groups" :key="group.label">
+    <h3 v-if="group.outfits[0] !== null" class="closet__title">{{ group.label }}</h3>
+    <div class="closet" role="group" :aria-label="group.label">
+      <button
+        v-for="outfit in group.outfits"
+        :key="outfit ?? 'none'"
+        class="closet__item"
+        type="button"
+        :aria-pressed="wearing === outfit"
+        @click="emit('wear', outfit)"
+      >
+        <img class="photo" :src="outfit ? `/pets/dressed/${species}-${outfit}.webp` : `/pets/${species}.webp`" alt="">
+        <span>{{ outfit ? messages.shop.outfits[outfit] : messages.shop.outfitNone }}</span>
+        <small v-if="outfit && outfit === offered && !earned.includes(outfit)">{{ messages.season.price.replace('{count}', String(SEASON_STAMPS)) }}</small>
+      </button>
+    </div>
+  </template>
   <p v-if="hint" class="closet__hint" role="status">{{ hint }}</p>
 
   <section v-for="product in products" :key="product.id" class="card card--product" :aria-label="product.copy.name">

@@ -1,9 +1,10 @@
-import type { DecorId, DecorSlot } from '~/types/pet'
+import type { DecorId, DecorSlot, SeasonEventId } from '~/types/pet'
 
 export const LEVEL_UP_COINS = 30
 export const ROUND_COINS_MAX = 20
 
-export type Decor = { id: DecorId, slot: DecorSlot, price: number }
+// `event` marks gifts of a season event: never for sale.
+export type Decor = { id: DecorId, slot: DecorSlot, price: number, event?: SeasonEventId }
 
 // Everything the coins can buy, cheapest first in each place. One item shows per place;
 // an empty place keeps the island as it always was. A day of play earns roughly 150-180.
@@ -23,6 +24,12 @@ export const DECOR: readonly Decor[] = [
   { id: 'sky-balloon', slot: 'sky', price: 280 },
   { id: 'sky-rainbow', slot: 'sky', price: 450 },
   { id: 'sky-whale', slot: 'sky', price: 800 },
+  { id: 'garden-tteokguk', slot: 'garden', price: 0, event: 'seollal' },
+  { id: 'garden-tulips', slot: 'garden', price: 0, event: 'blossom' },
+  { id: 'garden-watermelon', slot: 'garden', price: 0, event: 'summer' },
+  { id: 'sky-moon', slot: 'sky', price: 0, event: 'chuseok' },
+  { id: 'yard-pumpkins', slot: 'yard', price: 0, event: 'harvest' },
+  { id: 'yard-tree', slot: 'yard', price: 0, event: 'christmas' },
 ]
 
 export const DECOR_SLOTS: readonly DecorSlot[] = ['garden', 'yard', 'roof', 'season', 'sky']

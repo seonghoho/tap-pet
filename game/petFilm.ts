@@ -4,6 +4,7 @@ import type { PetOutfitId, PetSpecies } from '~/types/pet'
 import { Particles, createBall } from './effects'
 import { furClock } from './fur'
 import { BEAT } from './moves'
+import { HAT_HEIGHT } from './outfits'
 import { PetModel } from './pet'
 import { lightScene } from './stage'
 
@@ -36,7 +37,7 @@ export function createPetFilm(species: PetSpecies, outfit: PetOutfitId | null, s
 
   const camera = new PerspectiveCamera(20, 1, 0.1, 60)
   // Tall enough for the highest jump, ears and hat included, with the feet always in the same place.
-  const height = 3.9 + (species === 'rabbit' ? 0.7 : 0) + (outfit === 'party-hat' ? 0.4 : 0)
+  const height = 3.9 + (species === 'rabbit' ? 0.7 : 0) + (outfit ? HAT_HEIGHT[outfit] ?? 0 : 0)
   const view = { y: height * 0.385, height }
   camera.position.set(0, view.y + 0.7, view.height / (2 * Math.tan((camera.fov * Math.PI) / 360)))
   camera.lookAt(0, view.y, 0)

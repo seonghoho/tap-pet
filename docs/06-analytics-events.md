@@ -22,6 +22,7 @@
 | 바이럴 계수 (K) | 공유 1건당 `pet_created(source=invite)` 수 × 활성 사용자당 공유 수 | `share_card_created`, `invite_landed`, `pet_created` |
 | 도전장 전환 | `challenge_landed` → `game_started(source=challenge)` 비율, `game_started` 중 `again` 비율 | |
 | 설치·알림 효과 | `app_opened` 한 사용자의 D7 재방문율을 나머지와 비교 | `app_installed`, `app_opened`, `notifications_toggled` |
+| 시즌 이벤트 참여 | 이벤트 기간 활성 사용자 중 `season_stamp` 1개 이상 비율, 1개 → 5개 완주율, 이벤트 밖 기간과 재방문율 비교 | `season_stamp` |
 | 구매 전환 | `checkout_started` → `purchase_completed` 비율, 상점 노출 대비 구매율 | `shop_viewed`, `checkout_started`, `purchase_completed` |
 
 ## 첫 주 퍼널
@@ -44,13 +45,14 @@
 | `care_recharge_used` | – | 하루 한 번 충전을 실제로 사용 |
 | `daily_goal_claimed` | `streak`, `goal`, `all` (셋을 다 받았는지) | 오늘의 목표 하나의 보상 수령 |
 | `decor_bought` | `item`, `coins_left` | 코인으로 섬 물건을 삼 |
+| `season_stamp` | `event`, `stamps` | 시즌 이벤트 중 그날 첫 돌봄으로 도장을 받음 (3개: 장식, 5개: 옷) |
 | `streak_extended` | `days` | 연속 돌봄 일수가 2일 이상으로 늘어남 |
 | `return_visit` | `bucket`, `status` | 30분 이상 비운 뒤 복귀해 복귀 리포트가 뜸 |
 | `title_mode_changed` | `mode` | 탭 제목 모드 변경 (온보딩/설정) |
 | `notifications_toggled` | `enabled` | 알림 설정을 켜거나 끔 (권한 허용 후) |
 | `notification_shown` | `status` | 브라우저 알림을 실제로 띄움 |
 | `share_card_created` | `result` (`shared`/`downloaded`), `format` (`video`/`photo`), `source` (`panel`/`celebration`/`challenge`) | 친구 카드 공유 또는 저장 |
-| `celebration_shown` | `kind` (`level`/`streak`), `value` | 레벨 업 또는 연속 돌봄 3·7·14·30·50·100일 축하 카드 |
+| `celebration_shown` | `kind` (`level`/`streak`/`season`), `value` | 레벨 업 또는 연속 돌봄 3·7·14·30·50·100일 축하 카드 |
 | `backup_exported` | – | 백업 코드 복사 성공 |
 | `backup_imported` | `ok` | 백업 코드 불러오기 시도 |
 | `pin_tip_dismissed` | `tip` (`install`/`notify`/`send`/`pin`) | 홈 화면 설치, 알림, PC로 보내기, 탭 고정 안내를 닫음 (알림은 답한 뒤에도) |
