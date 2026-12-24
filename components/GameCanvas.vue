@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { GameStage, Insets, StageMode } from '~/game/stage'
-import type { PetAction, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
+import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 
 // The 3D world behind the whole interface. Three.js loads only in the browser; until it is
 // ready (or when WebGL is missing) a still picture of the same friend stands in.
@@ -13,6 +13,9 @@ const props = withDefaults(defineProps<{
   outfit?: PetOutfitId | null
   name?: string
   unlocks?: readonly PetLevelUnlockId[]
+  decor?: PetIsland['placed']
+  // Steps back to show the whole island.
+  overview?: boolean
   night?: boolean
   insets: Insets
   label: string
@@ -21,6 +24,8 @@ const props = withDefaults(defineProps<{
   outfit: null,
   name: '',
   unlocks: () => [],
+  decor: () => ({}),
+  overview: false,
   night: false,
 })
 
@@ -29,6 +34,7 @@ const emit = defineEmits<{
   swipe: [direction: 1 | -1]
   // The 3D scene is up, so the mini game can be played.
   live: []
+  unsupported: []
 }>()
 
 const { messages } = useLocale()
@@ -70,6 +76,7 @@ onMounted(async () => {
     stage?.dispose()
     stage = null
     isUnsupported.value = true
+    emit('unsupported')
   }
 })
 
@@ -89,6 +96,8 @@ function syncAll(): void {
   stage.setNight(props.night)
   stage.setMood(props.status)
   stage.setHome(props.name, new Set(props.unlocks))
+  stage.setDecor(props.decor)
+  stage.setOverview(props.overview)
   stage.setOutfit(props.outfit)
   stage.setPet(props.species)
   stage.setMode(props.mode)
@@ -102,6 +111,9 @@ watch(() => props.outfit, (outfit) => stage?.setOutfit(outfit))
 watch(() => props.night, (night) => stage?.setNight(night))
 watch(() => props.insets, (insets) => stage?.setInsets(insets), { deep: true })
 watch(() => [props.name, props.unlocks.join()], () => stage?.setHome(props.name, new Set(props.unlocks)))
+
+watch(() => props.decor, (decor) => stage?.setDecor(decor), { deep: true })
+watch(() => props.overview, (overview) => stage?.setOverview(overview))
 
 function syncMotion(event: MediaQueryListEvent): void {
   stage?.setStill(event.matches)

@@ -94,9 +94,12 @@ test('recommended care completes the daily goal and the reward can be claimed on
   await expect(page.locator('.rail__item--alert')).toBeVisible({ timeout: 8000 })
 
   await page.getByRole('button', { name: '오늘 목표' }).click()
-  await page.getByRole('button', { name: '보상 받기' }).click()
-  await expect(page.getByText('오늘 보상은 받았어요. 내일 또 만나요.')).toBeVisible()
-  await expect(page.getByRole('button', { name: '보상 받기' })).toHaveCount(0)
+  await expect(page.locator('.goal')).toHaveCount(3)
+  const claim = page.getByRole('button', { name: '추천대로 한 번 돌보기: 보상 받기' })
+  await claim.click()
+  await expect(claim).toHaveCount(0)
+  await expect(page.locator('.goal--claimed')).toHaveCount(1)
+  await expect(page.locator('.purse')).toContainText('20')
 })
 
 test('only one care runs at a time', async ({ page }) => {
@@ -142,13 +145,37 @@ test('levelling up shows a celebration card', async ({ page }) => {
 test('outfits can be tried on for free, but only an owned one is saved', async ({ page }) => {
   await seedPet(page)
   await page.goto('/')
-  await page.getByRole('button', { name: '꾸미기' }).click()
+  await page.getByRole('button', { name: '꾸미기', exact: true }).click()
+  await page.getByRole('button', { name: '옷', exact: true }).click()
   const hat = page.locator('.closet__item').nth(1)
   await hat.click()
   await expect(page.locator('.closet__hint')).toBeVisible()
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:state')!).settings.outfit ?? null)
   expect(saved).toBeNull()
+})
+
+test('coins buy something for the island, and it is still there after a reload', async ({ page }) => {
+  await seedPet(page, { level: 5 })
+  await page.goto('/')
+  // Four levels reached before coins existed: 120 coins to start with.
+  await page.getByRole('button', { name: /^코인 120개/ }).click()
+
+  const whale = page.getByRole('button', { name: /하늘 고래/ })
+  await whale.click()
+  await expect(page.locator('.offer')).toContainText('코인 680개만 더')
+  const mat = page.getByRole('button', { name: /소풍 돗자리/ })
+  await mat.click()
+  await expect(whale).toHaveAttribute('aria-pressed', 'false')
+  await page.getByRole('button', { name: '100에 데려오기' }).click()
+  await expect(mat).toContainText('놓여 있어요')
+  await expect(page.locator('.purse')).toContainText('20')
+
+  await page.reload()
+  await page.locator('.purse').click()
+  await expect(mat).toHaveAttribute('aria-pressed', 'true')
+  await mat.click()
+  await expect(mat).toContainText('넣어뒀어요')
 })
 
 test('the pet can be renamed in settings', async ({ page }) => {

@@ -26,6 +26,7 @@ import type {
 import { normalizeActionLimit } from '~/utils/petActionLimit'
 import { createDailyGoal, normalizeDailyGoalState } from '~/utils/petDailyGoal'
 import { normalizeGrowth } from '~/utils/petGrowth'
+import { createIsland, normalizeIsland } from '~/utils/petIsland'
 import { createPetPersonalityState, normalizePetPersonalityState } from '~/utils/petPersonality'
 import { normalizePetStreak } from '~/utils/petStreak'
 
@@ -116,6 +117,7 @@ export function toStoredPetState(state: PetState, version: number): StoredPetSta
     dailyGoal: normalizeStoredDailyGoal(state.dailyGoal, state.lastUpdatedAt),
     personality: normalizeStoredPersonality(state.personality, state.lastUpdatedAt),
     streak: normalizePetStreak(state.streak),
+    island: normalizeIsland(state.island, state.growth.level),
     version,
   }
 }
@@ -142,17 +144,19 @@ function parseStoredPetStateV3(value: Record<string, unknown>, now: number): Pet
 function parseStoredPetStateV2(value: Record<string, unknown>, now: number): PetState {
   const species = value.species as PetSpecies
   const lastUpdatedAt = normalizeTimestamp(value.lastUpdatedAt, now)
+  const growth = normalizeStoredGrowth(value.growth)
 
   return {
     species,
     name: normalizePetName(value.name, species),
     stats: normalizeStats(value.stats),
-    growth: normalizeStoredGrowth(value.growth),
+    growth,
     settings: normalizeSettings(getStoredSettingsValue(value)),
     actionLimit: normalizeStoredActionLimit(value.actionLimit, now),
     dailyGoal: createDailyGoal(now),
     personality: createPetPersonalityState(),
     streak: normalizePetStreak(value.streak),
+    island: normalizeIsland(value.island, growth.level),
     lastUpdatedAt,
     lastPlayedAt: normalizeTimestamp(value.lastPlayedAt, now),
   }
@@ -175,6 +179,7 @@ function parseStoredPetStateV1(value: Record<string, unknown>, now: number): Pet
     dailyGoal: createDailyGoal(now),
     personality: createPetPersonalityState(),
     streak: normalizePetStreak(value.streak),
+    island: createIsland(),
     lastUpdatedAt,
     lastPlayedAt: normalizeTimestamp(value.lastPlayedAt, lastUpdatedAt),
   }

@@ -16,7 +16,8 @@ export type AnalyticsEvents = {
   care_performed: { action: PetAction, recommended: boolean, level: number }
   care_limit_reached: { level: number }
   care_recharge_used: Record<string, never>
-  daily_goal_claimed: { streak: number }
+  daily_goal_claimed: { streak: number, goal: string, all: boolean }
+  decor_bought: { item: string, coins_left: number }
   streak_extended: { days: number }
   return_visit: { bucket: PetReturnReportBucket, status: PetStatus }
   title_mode_changed: { mode: TitleMode }

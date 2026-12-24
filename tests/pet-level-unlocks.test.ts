@@ -13,7 +13,7 @@ describe('pet level unlocks', () => {
     expect(getAvailableLevelUnlocks(1)).toEqual([])
     expect(ids(getAvailableLevelUnlocks(2))).toEqual(['room-frame'])
     expect(ids(getAvailableLevelUnlocks(4))).toEqual(['room-frame', 'favicon-bright-accent', 'habitat-reaction-spark'])
-    expect(ids(getAvailableLevelUnlocks(10))).toEqual(ids(PET_LEVEL_UNLOCKS))
+    expect(ids(getAvailableLevelUnlocks(25))).toEqual(ids(PET_LEVEL_UNLOCKS))
   })
 
   it('keeps the table sorted with one reward per level', () => {
@@ -27,7 +27,8 @@ describe('pet level unlocks', () => {
     expect(getNextLevelUnlock(1)?.id).toBe('room-frame')
     expect(getNextLevelUnlock(4)?.id).toBe('room-lamp')
     expect(getNextLevelUnlock(7)?.id).toBe('room-lights')
-    expect(getNextLevelUnlock(10)).toBeNull()
+    expect(getNextLevelUnlock(10)?.id).toBe('room-mailbox')
+    expect(getNextLevelUnlock(25)).toBeNull()
   })
 
   it('finds newly unlocked rewards across a level transition', () => {

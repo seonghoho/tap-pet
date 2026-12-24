@@ -181,11 +181,7 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
 function finish(sculpture: Sculpture, positions: number[], indices: number[]): BufferGeometry {
   const count = positions.length / 3
   const normals = new Float32Array(positions.length)
-  const colors = new Float32Array(positions.length)
   const fur = new Float32Array(count)
-  const base = new Color(sculpture.color)
-  const paints = (sculpture.paints ?? []).map((paint) => ({ paint, color: new Color(paint.color) }))
-  const mixed = new Color()
 
   for (let v = 0; v < count; v += 1) {
     const x = positions[v * 3]!
@@ -193,9 +189,6 @@ function finish(sculpture: Sculpture, positions: number[], indices: number[]): B
     const z = positions[v * 3 + 2]!
     normals.set(normalAt(sculpture.blobs, x, y, z), v * 3)
 
-    mixed.copy(base)
-    for (const { paint, color } of paints) mixed.lerp(color, coverage(paint, x, y, z))
-    colors.set([mixed.r, mixed.g, mixed.b], v * 3)
 
     let length = 1
     for (const trim of sculpture.trims ?? []) length = Math.min(length, 1 - coverage(trim, x, y, z))
@@ -205,11 +198,27 @@ function finish(sculpture: Sculpture, positions: number[], indices: number[]): B
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
   geometry.setAttribute('normal', new BufferAttribute(normals, 3))
-  geometry.setAttribute('color', new BufferAttribute(colors, 3))
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(positions.length), 3))
   geometry.setAttribute('furLength', new BufferAttribute(fur, 1))
   geometry.setIndex(indices)
+  repaint(geometry, sculpture.color, sculpture.paints)
 
   return geometry
+}
+
+// Colours a finished sculpture again without reshaping it.
+export function repaint(geometry: BufferGeometry, color: string, paints: readonly Paint[] = []): void {
+  const position = geometry.getAttribute('position')
+  const colors = geometry.getAttribute('color') as BufferAttribute
+  const base = new Color(color)
+  const coats = paints.map((paint) => ({ paint, color: new Color(paint.color) }))
+  const mixed = new Color()
+  for (let v = 0; v < position.count; v += 1) {
+    mixed.copy(base)
+    for (const coat of coats) mixed.lerp(coat.color, coverage(coat.paint, position.getX(v), position.getY(v), position.getZ(v)))
+    colors.setXYZ(v, mixed.r, mixed.g, mixed.b)
+  }
+  colors.needsUpdate = true
 }
 
 function coverage(paint: Omit<Paint, 'color'>, x: number, y: number, z: number): number {

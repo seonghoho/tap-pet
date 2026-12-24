@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { DAILY_GOAL_REWARD_AFFINITY_EXP, DAILY_GOAL_REWARD_EXP } from '~/constants/pet'
-import type { PetDailyGoalRewardFeedback, PetDailyGoalState } from '~/types/pet'
+import type { PetDailyGoalId, PetDailyGoalRewardFeedback, PetDailyGoalState } from '~/types/pet'
+import { ALL_GOALS_BONUS, DAILY_GOALS, GOAL_SCORE, isGoalComplete } from '~/utils/petDailyGoal'
 
 const props = defineProps<{
   goal: PetDailyGoalState
@@ -10,15 +10,32 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  claim: []
+  claim: [id: PetDailyGoalId]
 }>()
 
 const { messages } = useLocale()
-const isComplete = computed(() => props.goal.completedAt !== null)
-const isClaimed = computed(() => props.goal.claimedAt !== null)
-const rewards = computed(() => fill(messages.value.dailyGoal.rewards, DAILY_GOAL_REWARD_EXP, DAILY_GOAL_REWARD_AFFINITY_EXP))
+const goals = computed(() =>
+  props.goal.goals.map((goal) => {
+    const { required, coins } = DAILY_GOALS[goal.id]
+
+    return {
+      id: goal.id,
+      title: messages.value.dailyGoal.goals[goal.id].replace('{score}', String(GOAL_SCORE)),
+      progress: `${goal.progress}/${required}`,
+      percent: (goal.progress / required) * 100,
+      coins,
+      state: goal.claimedAt !== null ? 'claimed' : isGoalComplete(goal) ? 'ready' : 'open',
+    }
+  }),
+)
+const isAllClear = computed(() => goals.value.every((goal) => goal.state === 'claimed'))
+const bonus = computed(() => messages.value.dailyGoal.bonus.replace('{coins}', String(ALL_GOALS_BONUS.coins)))
 const feedbackText = computed(() =>
-  props.feedback ? fill(messages.value.dailyGoal.rewardFeedback, props.feedback.gainedExp, props.feedback.gainedAffinityExp) : '',
+  props.feedback
+    ? messages.value.dailyGoal[props.feedback.kind === 'late' ? 'late' : 'collected']
+        .replace('{coins}', String(props.feedback.coins))
+        .replace('{exp}', String(props.feedback.exp))
+    : '',
 )
 const streakTitle = computed(() => {
   const copy = messages.value.streak
@@ -33,22 +50,26 @@ const week = computed(() => {
 
   return Array.from({ length: 7 }, (_, index) => index < (current === 0 ? 0 : ((current - 1) % 7) + 1))
 })
-
-function fill(template: string, exp: number, affinity: number): string {
-  return template.replace('{exp}', String(exp)).replace('{affinity}', String(affinity))
-}
 </script>
 
 <template>
   <section class="card card--goal" aria-labelledby="goal-title">
-    <h3 id="goal-title">{{ messages.dailyGoal.title }}</h3>
-    <p>{{ messages.dailyGoal.description }}</p>
-    <strong class="card__reward">{{ rewards }}</strong>
-    <button v-if="isComplete && !isClaimed" class="button button--main" type="button" @click="emit('claim')">
-      {{ messages.dailyGoal.claim }}
-    </button>
-    <p v-else-if="isClaimed" class="card__done">{{ messages.dailyGoal.claimed }}</p>
-    <p v-else class="card__done">{{ messages.dailyGoal.progress.replace('{current}', String(goal.progress)).replace('{required}', '1') }}</p>
+    <h3 id="goal-title">{{ isAllClear ? messages.dailyGoal.allClear : messages.dailyGoal.heading }}</h3>
+    <ul class="goals">
+      <li v-for="item in goals" :key="item.id" class="goal" :class="`goal--${item.state}`">
+        <div class="goal__text">
+          <strong>{{ item.title }}</strong>
+          <div class="progress__track" aria-hidden="true"><span :style="{ width: `${item.percent}%` }" /></div>
+          <small>{{ item.progress }}</small>
+        </div>
+        <button v-if="item.state === 'ready'" class="button button--main button--small goal__side" type="button" :aria-label="`${item.title}: ${messages.dailyGoal.claim}`" @click="emit('claim', item.id)">
+          <img src="/ui/coin.webp" alt="">{{ item.coins }}
+        </button>
+        <span v-else-if="item.state === 'claimed'" class="goal__side goal__side--done">{{ messages.dailyGoal.claimed }}</span>
+        <span v-else class="goal__side"><img src="/ui/coin.webp" alt="">{{ item.coins }}</span>
+      </li>
+    </ul>
+    <p>{{ isAllClear ? messages.dailyGoal.tomorrow : bonus }}</p>
     <p v-if="feedbackText" class="card__done" role="status">{{ feedbackText }}</p>
   </section>
 

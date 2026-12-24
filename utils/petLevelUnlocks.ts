@@ -11,6 +11,10 @@ export const PET_LEVEL_UNLOCKS: PetLevelUnlock[] = [
   { id: 'room-lamp', requiredLevel: 5, category: 'room' },
   { id: 'room-plant', requiredLevel: 7, category: 'room' },
   { id: 'room-lights', requiredLevel: 10, category: 'room' },
+  { id: 'room-mailbox', requiredLevel: 13, category: 'room' },
+  { id: 'room-butterflies', requiredLevel: 16, category: 'room' },
+  { id: 'room-topper', requiredLevel: 20, category: 'room' },
+  { id: 'room-fireflies', requiredLevel: 25, category: 'room' },
 ]
 
 export function getAvailableLevelUnlocks(level: number): PetLevelUnlock[] {

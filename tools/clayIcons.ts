@@ -1,6 +1,8 @@
 // Clay models for the interface icons. Only used by tools/render-sprites.mjs.
-import { Group, Mesh, MeshStandardMaterial } from 'three'
+import { Box3, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three'
 import { createBall, createSnack, createStar } from '~/game/effects'
+import { DECOR } from '~/constants/island'
+import { ROOF_COLORS, SEASONS, buildDecor } from '~/game/decor'
 import { type Blob, type Paint, sculpt } from '~/game/sculpt'
 
 function clay(color: string, blobs: Blob[], paints: Paint[] = [], cell = 0.022): Mesh {
@@ -49,6 +51,17 @@ export const CLAY_ICONS: Record<string, () => Group> = {
       clay('#c98650', kibble),
       snack,
     )
+  },
+  coin() {
+    const coin = clay('#ffcb38', [
+      { at: [0, 0, 0], r: [0.56, 0.56, 0.15] },
+      { at: [0, 0, 0.17], r: [0.42, 0.42, 0.08], carve: true, melt: 0.04 },
+      // A paw in the middle.
+      { at: [0, -0.1, 0.09], r: [0.17, 0.14, 0.06], melt: 0.03 },
+      ...[[-0.2, 0.06], [-0.075, 0.18], [0.075, 0.18], [0.2, 0.06]].map(([x, y]): Blob => ({ at: [x!, y!, 0.09], r: [0.062, 0.075, 0.055], melt: 0.02 })),
+    ], [{ at: [0, 0.02, 0.2], r: [0.3, 0.3, 0.12], color: '#f09a1c', soft: 0.05 }])
+
+    return group(coin)
   },
   star() {
     const star = createStar()
@@ -179,4 +192,43 @@ export const CLAY_ICONS: Record<string, () => Group> = {
       { at: [0, 0, 0], r: 0.17, carve: true, melt: 0.05 },
     ]))
   },
+}
+
+// Thumbnails for the island shop: a tiny house for roofs, a tiny tree for seasons.
+for (const { id } of DECOR) {
+  CLAY_ICONS[`decor/${id}`] = () => {
+    const roof = ROOF_COLORS[id]
+    if (roof) {
+      return group(
+        clay('#fff3dd', [{ at: [0, -0.3, 0], r: [0.34, 0.36, 0.32] }], [{ at: [0, -0.38, 0.32], r: [0.1, 0.17, 0.1], color: '#a8694c', soft: 0.02 }]),
+        clay(roof, [
+          { at: [0, 0.1, 0], r: [0.62, 0.42, 0.56] },
+          { at: [0, -0.2, 0], r: [0.72, 0.24, 0.66], carve: true, melt: 0.08 },
+        ], [[0, 0.24, 0.45, 0.12], [0.34, 0.1, 0.36, 0.09], [-0.34, 0.14, 0.36, 0.1]].map(([x, y, z, r]) => ({ at: [x!, y!, z!] as const, r: [r!, r!, 0.2] as const, color: '#fff6ec', soft: 0.02 }))),
+      )
+    }
+    const season = SEASONS[id]
+    if (season) {
+      return group(
+        clay('#b67c5a', [{ at: [0, -0.5, 0], r: 0.09, to: [0, -0.05, 0], r2: 0.06 }]),
+        clay(season.leaves[0], [
+          { at: [0, 0.18, 0], r: 0.36 },
+          { at: [0.26, 0.06, 0.05], r: 0.24, melt: 0.12 },
+          { at: [-0.27, 0.08, 0.03], r: 0.25, melt: 0.12 },
+        ], [{ at: [-0.12, 0.45, 0.2], r: [0.36, 0.26, 0.4], color: season.leaves[1], soft: 0.2 }]),
+        clay(season.grass[0], [{ at: [0, -0.58, 0], r: [0.6, 0.13, 0.5] }]),
+      )
+    }
+    // Fit whatever it is into the picture.
+    const { root } = buildDecor(id)!
+    root.updateMatrixWorld(true)
+    const box = new Box3().setFromObject(root)
+    const size = box.getSize(new Vector3())
+    const middle = box.getCenter(new Vector3())
+    const scale = 1.3 / Math.max(size.x, size.y * 1.05)
+    root.position.copy(middle).multiplyScalar(-scale)
+    root.scale.setScalar(scale)
+
+    return group(root)
+  }
 }

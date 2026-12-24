@@ -35,7 +35,7 @@ test('home fits on one screen: nothing scrolls and nothing overlaps', async ({ p
     expect(overflow[0], `${width}px wide`).toBeLessThanOrEqual(1)
     expect(overflow[1], `${width}x${height}`).toBeLessThanOrEqual(1)
 
-    const buttons = [...await boxes(page, '.care'), ...await boxes(page, '.rail__item'), ...await boxes(page, '.plate')]
+    const buttons = [...await boxes(page, '.care'), ...await boxes(page, '.rail__item'), ...await boxes(page, '.plate'), ...await boxes(page, '.purse')]
     for (const [index, a] of buttons.entries()) {
       expect(a.left).toBeGreaterThanOrEqual(0)
       expect(a.right).toBeLessThanOrEqual(width)

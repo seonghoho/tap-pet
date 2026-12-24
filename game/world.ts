@@ -20,10 +20,13 @@ import {
   TubeGeometry,
   Vector3,
 } from 'three'
-import type { PetLevelUnlockId } from '~/types/pet'
+import type { DecorId, DecorSlot, PetIsland, PetLevelUnlockId } from '~/types/pet'
+import { clay, place, solid } from './clay'
+import { type Decoration, type Season, NO_SEASON, ROOF_COLORS, SEASONS, buildButterflies, buildDecor, buildMailbox } from './decor'
+import { createStar } from './effects'
 import { createFur } from './fur'
 import { FUR_SHELLS, type Quality } from './pet'
-import { type Blob, sculpt } from './sculpt'
+import { type Paint, repaint, sculpt } from './sculpt'
 
 const ISLAND_RADIUS = 4.3
 const ISLAND_DOME = 0.55
@@ -35,24 +38,25 @@ export function groundHeight(x: number, z: number): number {
   return -ISLAND_DOME + ISLAND_DOME * Math.sqrt(Math.max(0, inside))
 }
 
-function solid(color: string, roughness = 0.75): MeshStandardMaterial {
-  return new MeshStandardMaterial({ color, roughness })
-}
+const ROOF_RED = '#ff7d8a'
+const ROOF_SPOTS = [[0, 2.42, 0.75, 0.3], [0.85, 1.95, 0.85, 0.24], [-0.88, 2.0, 0.75, 0.27], [-0.35, 2.75, 0.15, 0.2], [0.5, 2.65, 0.1, 0.24], [0.1, 1.72, 1.35, 0.16], [1.3, 1.65, 0.2, 0.2], [-1.35, 1.65, 0.15, 0.2]].map(([x, y, z, r]): Paint => ({
+  at: [x!, y!, z!], r: [r!, r!, r! * 1.6], color: '#fff6ec', soft: 0.03,
+}))
+const PATH = [[-1.75, -1.0], [-1.3, -0.45], [-0.75, 0.0]] as const
 
-function place(mesh: Mesh, x: number, y: number, z: number): Mesh {
-  mesh.position.set(x, y, z)
-  mesh.castShadow = true
-  mesh.receiveShadow = true
+const grassPaints = ([, light, dark, path]: Season['grass']): Paint[] => [
+  { at: [1.4, 0, 1.4], r: [1.9, 1, 1.3], color: light, soft: 0.9 },
+  { at: [-2.2, 0, -0.6], r: [1.6, 1, 1.7], color: dark, soft: 0.9 },
+  // The path from the cottage door.
+  ...PATH.map(([x, z]): Paint => ({ at: [x, 0, z], r: [0.3, 0.6, 0.23], color: path, soft: 0.12 })),
+]
+const leafPaints = ([, light]: Season['leaves']): Paint[] => [{ at: [-0.3, 0.7, 0.4], r: [0.7, 0.6, 0.6], color: light, soft: 0.5 }]
 
-  return mesh
-}
-
-function clay(blobs: Blob[], color: string, cell = 0.05, paints: Parameters<typeof sculpt>[0]['paints'] = []): Mesh {
-  const mesh = new Mesh(sculpt({ blobs, color, cell, paints }), new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }))
-  mesh.castShadow = true
-  mesh.receiveShadow = true
-
-  return mesh
+// Where bought things go. Low ones stand in front, in the open part of the lawn.
+const SPOTS: Partial<Record<DecorSlot, { at: [number, number, number], turn: number, scale: number }>> = {
+  garden: { at: [-0.9, groundHeight(-0.9, 2.45), 2.45], turn: 0.2, scale: 1 },
+  yard: { at: [0.95, groundHeight(0.95, 2.4), 2.4], turn: -0.2, scale: 1 },
+  sky: { at: [0.45, 3.35, -4.5], turn: 0, scale: 0.85 },
 }
 
 export class World {
@@ -64,6 +68,16 @@ export class World {
   private readonly clouds: Mesh[] = []
   private readonly stars: Points
   private readonly petals: Group[] = []
+  private readonly moving: { root: Group, update: (time: number) => void }[] = []
+  private readonly decor = new Map<DecorId, Group>()
+  private readonly fireflies: Points
+  private readonly falling: Points
+  private grass!: BufferGeometry
+  private leaves!: BufferGeometry
+  private roof!: Mesh
+  private placed: PetIsland['placed'] = {}
+  private night = false
+  private isClear = false
 
   constructor(quality: Quality) {
     this.buildIsland(quality)
@@ -71,18 +85,74 @@ export class World {
     this.buildTrees(quality)
     this.buildClouds()
     this.stars = this.buildStars()
-    this.keep('room-frame', this.signpost())
-    this.keep('room-lamp', this.mushroomLamp())
-    this.keep('room-plant', this.flowerBed())
-    this.keep('room-lights', this.stringLights())
+    this.falling = this.buildFalling()
+    this.fireflies = this.buildFireflies()
+    this.root.add(this.keep('room-frame', this.signpost()))
+    this.root.add(this.keep('room-lamp', this.mushroomLamp()))
+    this.root.add(this.keep('room-plant', this.flowerBed()))
+    this.root.add(this.keep('room-lights', this.stringLights()))
+    const mailbox = this.join(buildMailbox())
+    mailbox.position.set(-3.25, groundHeight(-3.25, -0.75), -0.75)
+    mailbox.rotation.y = 0.25
+    this.root.add(this.keep('room-mailbox', mailbox))
+    this.root.add(this.keep('room-butterflies', this.join(buildButterflies())))
     this.setNight(false)
   }
 
   setUnlocks(ids: ReadonlySet<PetLevelUnlockId>): void {
     for (const [id, group] of this.keepsakes) group.visible = ids.has(id)
+    this.fireflies.visible = ids.has('room-fireflies')
+  }
+
+  // Shows what is out on the island. Models are made the first time they are needed.
+  setDecor(placed: PetIsland['placed']): void {
+    if (placed.roof !== this.placed.roof) {
+      repaint(this.roof.geometry, (placed.roof && ROOF_COLORS[placed.roof]) ?? ROOF_RED, ROOF_SPOTS)
+    }
+    if (placed.season !== this.placed.season) {
+      const season = (placed.season && SEASONS[placed.season]) ?? NO_SEASON
+      repaint(this.grass, season.grass[0], grassPaints(season.grass))
+      repaint(this.leaves, season.leaves[0], leafPaints(season.leaves))
+      this.falling.visible = season.falling !== null
+      if (season.falling) (this.falling.material as PointsMaterial).color.set(season.falling)
+    }
+    this.placed = { ...placed }
+    for (const slot of Object.keys(SPOTS) as DecorSlot[]) {
+      const id = placed[slot]
+      if (!id || this.decor.has(id)) continue
+      const built = buildDecor(id)
+      if (!built) continue
+      const { at, turn, scale } = SPOTS[slot]!
+      const holder = new Group()
+      holder.add(this.join(built))
+      holder.position.set(...at)
+      holder.rotation.y = turn
+      holder.scale.setScalar(scale)
+      this.decor.set(id, holder)
+      this.root.add(holder)
+    }
+    this.showDecor()
+  }
+
+  // Clears the front of the lawn while the pet runs there.
+  setClear(isClear: boolean): void {
+    this.isClear = isClear
+    this.showDecor()
+  }
+
+  private showDecor(): void {
+    for (const [id, holder] of this.decor) {
+      const isOut = Object.values(this.placed).includes(id)
+      holder.visible = isOut
+      // Moved far below instead of hidden: hiding a campfire would change the number of
+      // lights, and every material would have to be rebuilt just as a round starts.
+      const spot = SPOTS[id.split('-')[0] as DecorSlot]!
+      holder.position.y = spot.at[1] - (this.isClear && !id.startsWith('sky-') ? 60 : 0)
+    }
   }
 
   setNight(night: boolean): void {
+    this.night = night
     this.windows.color.set(night ? '#ffd978' : '#c9efff')
     this.bulbs.color.set(night ? '#ffe28a' : '#fff6d6')
     for (const { light, power } of this.glows) light.intensity = night ? power : 0
@@ -122,35 +192,45 @@ export class World {
       if (cloud.position.x > 15) cloud.position.x = -15
     }
     for (const [index, petal] of this.petals.entries()) petal.rotation.z = Math.sin(time * 1.4 + index) * 0.07
+    for (const { root, update } of this.moving) if (root.parent?.visible !== false && root.visible) update(time)
+    if (this.falling.visible) this.fall(dt, time)
+    if (this.fireflies.visible) {
+      this.fireflies.rotation.y = Math.sin(time * 0.12) * 0.5
+      this.fireflies.position.y = Math.sin(time * 0.7) * 0.14
+      ;(this.fireflies.material as PointsMaterial).opacity = 0.7 + Math.sin(time * 2.2) * 0.3
+    }
   }
 
-  private keep(id: PetLevelUnlockId, group: Group): void {
+  private keep(id: PetLevelUnlockId, group: Group): Group {
     group.visible = false
     this.keepsakes.set(id, group)
-    this.root.add(group)
+
+    return group
+  }
+
+  private join({ root, update, glow }: Decoration): Group {
+    if (update) this.moving.push({ root, update })
+    if (glow) {
+      this.glows.push(glow)
+      glow.light.intensity = this.night ? glow.power : 0
+    }
+
+    return root
   }
 
   private buildIsland(quality: Quality): void {
     const grass = sculpt({
-      color: '#a4dc78',
+      color: NO_SEASON.grass[0],
       cell: 0.115,
       blobs: [{ at: [0, -ISLAND_DOME, 0], r: [ISLAND_RADIUS, ISLAND_DOME, ISLAND_RADIUS] }],
-      paints: [
-        { at: [1.4, 0, 1.4], r: [1.9, 1, 1.3], color: '#b6e688', soft: 0.9 },
-        { at: [-2.2, 0, -0.6], r: [1.6, 1, 1.7], color: '#93d070', soft: 0.9 },
-        // The path from the cottage door.
-        ...[[-1.75, -1.0], [-1.3, -0.45], [-0.75, 0.0]].map(([x, z]) => ({
-          at: [x!, 0, z!] as const, r: [0.3, 0.6, 0.23] as const, color: '#f5e0b5', soft: 0.12,
-        })),
-      ],
+      paints: grassPaints(NO_SEASON.grass),
       trims: [
         // Shorter where the pet strolls, so its feet stay in view.
         { at: [0, 0, 0.35], r: [1.0, 1, 0.9], soft: 2.2 },
-        ...[[-1.75, -1.0], [-1.3, -0.45], [-0.75, 0.0]].map(([x, z]) => ({
-          at: [x!, 0, z!] as const, r: [0.32, 0.6, 0.25] as const, soft: 0.12,
-        })),
+        ...PATH.map(([x, z]) => ({ at: [x, 0, z] as const, r: [0.32, 0.6, 0.25] as const, soft: 0.12 })),
       ],
     })
+    this.grass = grass
     this.root.add(createFur(grass, { length: 0.17, density: 15, droop: 0.15, shade: 0.34, sway: true, shells: Math.ceil(FUR_SHELLS[quality] * 0.75) }))
 
     const soil = clay([
@@ -172,12 +252,12 @@ export class World {
       { at: [0, 0.75, 0], r: [0.95, 0.95, 0.88] },
       { at: [0, 0.3, 0], r: [1.02, 0.55, 0.95], melt: 0.3 },
     ], '#fff3dd', 0.07))
-    const spots = [[0, 2.42, 0.75, 0.3], [0.85, 1.95, 0.85, 0.24], [-0.88, 2.0, 0.75, 0.27], [-0.35, 2.75, 0.15, 0.2], [0.5, 2.65, 0.1, 0.24], [0.1, 1.72, 1.35, 0.16], [1.3, 1.65, 0.2, 0.2], [-1.35, 1.65, 0.15, 0.2]]
-    cottage.add(clay([
+    this.roof = clay([
       { at: [0, 1.75, 0], r: [1.5, 0.82, 1.4] },
       { at: [0, 2.35, 0], r: [0.92, 0.62, 0.85], melt: 0.6 },
       { at: [0, 1.2, 0], r: [1.7, 0.4, 1.6], carve: true, melt: 0.2 },
-    ], '#ff7d8a', 0.045, spots.map(([x, y, z, r]) => ({ at: [x!, y!, z!] as const, r: [r!, r!, r! * 1.6] as const, color: '#fff6ec', soft: 0.03 }))))
+    ], ROOF_RED, 0.045, ROOF_SPOTS)
+    cottage.add(this.roof, this.keep('room-topper', this.topper()))
 
     const door = clay([{ at: [0, 0.32, 0], r: 0.29, to: [0, 0.62, 0], r2: 0.29 }], '#a8694c', 0.05)
     door.scale.z = 0.35
@@ -207,7 +287,7 @@ export class World {
   private buildTrees(quality: Quality): void {
     const shells = Math.ceil(FUR_SHELLS[quality] * 0.7)
     const leaves = sculpt({
-      color: '#7fcf83',
+      color: NO_SEASON.leaves[0],
       cell: 0.09,
       blobs: [
         { at: [0, 0, 0], r: 0.72 },
@@ -215,8 +295,9 @@ export class World {
         { at: [-0.5, -0.14, 0.05], r: 0.48, melt: 0.25 },
         { at: [0.05, 0.5, 0], r: 0.48, melt: 0.25 },
       ],
-      paints: [{ at: [-0.3, 0.7, 0.4], r: [0.7, 0.6, 0.6], color: '#a5e08f', soft: 0.5 }],
+      paints: leafPaints(NO_SEASON.leaves),
     })
+    this.leaves = leaves
     for (const [x, z, scale] of [[2.35, -2.05, 1.12], [3.15, -0.75, 0.74], [-0.2, -3.2, 0.8]] as const) {
       const tree = new Group()
       tree.add(clay([
@@ -288,17 +369,57 @@ export class World {
     }
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 32
-    const context = canvas.getContext('2d')!
-    context.fillStyle = '#fff'
-    context.beginPath()
-    context.arc(16, 16, 14, 0, Math.PI * 2)
-    context.fill()
-    const stars = new Points(geometry, new PointsMaterial({ color: '#fff4cf', size: 0.13, map: new CanvasTexture(canvas), transparent: true, opacity: 0.9, depthWrite: false }))
+    const stars = new Points(geometry, new PointsMaterial({ color: '#fff4cf', size: 0.13, map: dot(), transparent: true, opacity: 0.9, depthWrite: false }))
     this.root.add(stars)
 
     return stars
+  }
+
+  // Petals, leaves or snow, drifting down over the lawn for ever.
+  private buildFalling(): Points {
+    const points = Array.from({ length: 70 }, (_, i) => [((i * 61) % 97) / 97 * 9 - 4.5, ((i * 37) % 71) / 71 * 6.5 - 0.3, ((i * 43) % 83) / 83 * 6 - 3.4]).flat()
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
+    const falling = new Points(geometry, new PointsMaterial({ size: 0.11, map: dot(), transparent: true, opacity: 0.95, depthWrite: false }))
+    falling.frustumCulled = false
+    falling.visible = false
+    this.root.add(falling)
+
+    return falling
+  }
+
+  private fall(dt: number, time: number): void {
+    const position = this.falling.geometry.getAttribute('position')
+    for (let i = 0; i < position.count; i += 1) {
+      const y = position.getY(i) - dt * (0.42 + (i % 5) * 0.07)
+      position.setY(i, y < -0.4 ? 6.2 : y)
+      position.setX(i, position.getX(i) + Math.sin(time * 1.1 + i) * dt * 0.28)
+    }
+    position.needsUpdate = true
+  }
+
+  private buildFireflies(): Points {
+    const points = Array.from({ length: 22 }, (_, i) => {
+      const angle = i * 2.4
+      const radius = 1.7 + (i % 5) * 0.42
+
+      return [Math.cos(angle) * radius, 0.5 + ((i * 7) % 11) * 0.19, Math.sin(angle) * radius]
+    }).flat()
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('position', new Float32BufferAttribute(points, 3))
+    const fireflies = new Points(geometry, new PointsMaterial({ color: '#ffe45c', size: 0.11, map: dot(), transparent: true, depthWrite: false }))
+    fireflies.visible = false
+    this.root.add(fireflies)
+
+    return fireflies
+  }
+
+  private topper(): Group {
+    const star = createStar()
+    star.scale.setScalar(1.15)
+    star.position.set(0, 3.22, 0)
+
+    return star
   }
 
   private signpost(): Group {
@@ -347,7 +468,7 @@ export class World {
     const group = new Group()
     const colors = ['#ff9fbb', '#ffffff', '#ffd34f', '#b79cff', '#ff8a7a', '#ffffff', '#ff9fbb', '#b79cff']
     colors.forEach((color, i) => {
-      const angle = 0.05 + i * 0.17
+      const angle = -0.02 + i * 0.105
       const radius = 3.0 + (i % 2) * 0.42
       group.add(this.flower(Math.cos(angle) * radius, Math.sin(angle) * radius, 1 + (i % 3) * 0.16, color))
     })
@@ -378,6 +499,19 @@ export class World {
 
     return group
   }
+}
+
+// A soft round spot for points of light.
+function dot(): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 32
+  const context = canvas.getContext('2d')!
+  context.fillStyle = '#fff'
+  context.beginPath()
+  context.arc(16, 16, 14, 0, Math.PI * 2)
+  context.fill()
+
+  return new CanvasTexture(canvas)
 }
 
 // A cushion-topped stand for meeting a new friend.
