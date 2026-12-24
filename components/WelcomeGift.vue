@@ -6,7 +6,7 @@ const { messages } = useLocale()
 </script>
 
 <template>
-  <section class="notice welcome-gift" aria-labelledby="welcome-gift-title">
+  <section class="notice gift-notice" aria-labelledby="welcome-gift-title">
     <img src="/ui/gift.webp" alt="">
     <div>
       <strong id="welcome-gift-title">{{ messages.welcome.giftTitle }}</strong>

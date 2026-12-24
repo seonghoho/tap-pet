@@ -511,6 +511,15 @@ export const en = {
     giftBody: '{coins} coins to decorate your island.',
     giftOpen: 'Open gift',
   },
+  // The gift for coming back the next day.
+  promise: {
+    title: 'Come back tomorrow for a gift: {item}!',
+    body: 'Sleep tight, and see you again.',
+    ok: 'See you tomorrow',
+    readyTitle: 'The gift I promised is here!',
+    readyBody: 'I got this ready overnight: {item}.',
+    coins: '{coins} coins',
+  },
   // Shown by chat apps next to a link, before the game is opened.
   linkPreview: {
     invite: { title: 'A friend for your tab: {species}', description: 'Adopt the same friend or pick another. No sign-up needed.' },

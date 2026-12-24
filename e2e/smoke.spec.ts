@@ -434,6 +434,19 @@ test('the first minute leads from hello to the first thing on the island', async
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:state')!))
   expect(saved.island).toMatchObject({ coins: 0, placed: { garden: 'garden-picnic' } })
   expect(saved.welcome).toBeUndefined()
+
+  // Today a promise, tomorrow the gift.
+  await page.locator('.sheet__close').click()
+  await expect(page.locator('.gift-notice')).toContainText('내일 오면 바람개비를 줄게요!')
+  await page.getByRole('button', { name: '내일 만나요' }).click()
+  await expect(page.locator('.gift-notice')).toHaveCount(0)
+  await page.clock.setFixedTime(Date.now() + 26 * 3_600_000)
+  await page.reload()
+  await expect(page.locator('.gift-notice')).toContainText('약속한 선물이 도착했어요!')
+  await page.getByRole('button', { name: '선물 열기' }).click()
+  const { island, promise } = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:state')!))
+  expect(island.placed).toEqual({ garden: 'garden-picnic', yard: 'yard-pinwheel' })
+  expect(promise).toBeUndefined()
 })
 
 test('friends from before are not greeted like new ones', async ({ page }) => {
@@ -441,5 +454,5 @@ test('friends from before are not greeted like new ones', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.bubble')).toBeVisible()
   await expect(page.locator('.bubble')).not.toContainText('제 이름은')
-  await expect(page.locator('.touch-here, .care--first, .welcome-gift')).toHaveCount(0)
+  await expect(page.locator('.touch-here, .care--first, .gift-notice')).toHaveCount(0)
 })
