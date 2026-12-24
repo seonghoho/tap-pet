@@ -50,6 +50,8 @@ const stillStyle = computed(() => ({
 }))
 
 let stage: GameStage | null = null
+// The same stage from its first moment, before it is ready to be told things.
+let making: GameStage | null = null
 let gone = false
 let frame = 0
 let motionQuery: MediaQueryList | null = null
@@ -62,9 +64,19 @@ onMounted(async () => {
     if (!supportsWebGL()) throw new Error('WebGL2 is not available.')
 
     motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
-    stage = new GameStage(canvas.value)
-    stage.setStill(motionQuery.matches)
+    const next = new GameStage(canvas.value)
+    making = next
+    next.setStill(motionQuery.matches)
+    next.setNight(props.night)
+    next.setHome(props.name, new Set(props.unlocks))
+    next.setDecor(props.decor)
+    next.setOutfit(props.outfit)
+    await next.prepare(props.species, props.mode === 'home')
+    if (gone) return
+    stage = next
     motionQuery.addEventListener('change', syncMotion)
+    // Anything that changed while it was being made.
+    stage.setStill(motionQuery.matches)
     syncAll()
     stage.start()
     window.addEventListener('resize', resize)
@@ -72,8 +84,10 @@ onMounted(async () => {
     followBubble()
     isLive.value = true
     emit('live')
+    // The island is made while a friend is being chosen, so moving in does not wait for it.
+    if (props.mode === 'adopt') void next.prepare(props.species, true)
   } catch {
-    stage?.dispose()
+    making?.dispose()
     stage = null
     isUnsupported.value = true
     emit('unsupported')
@@ -86,7 +100,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', resize)
   window.removeEventListener('pointermove', follow)
   motionQuery?.removeEventListener('change', syncMotion)
-  stage?.dispose()
+  making?.dispose()
   stage = null
 })
 

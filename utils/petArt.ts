@@ -1,4 +1,4 @@
-import type { PetSpecies, PetStatus } from '~/types/pet'
+import type { PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { PET_FACE_SPRITES, type PetFace } from '~/utils/petSprites'
 
 // The tab icon: a photograph of the 3D friend's face (see tools/render-sprites.mjs)
@@ -24,6 +24,24 @@ export function petNeedsCare(status: PetStatus): boolean {
 
 export function getPetFace(species: PetSpecies, status: PetStatus): string {
   return PET_FACE_SPRITES[species][FACE_BY_STATUS[status]]
+}
+
+export function dressedFacePath(species: PetSpecies, outfit: PetOutfitId, status: PetStatus): string {
+  return `/pets/faces/${species}-${outfit}-${FACE_BY_STATUS[status]}.webp`
+}
+
+// A picture inside an icon may not point elsewhere, so it is carried along as data.
+export async function loadDressedFace(species: PetSpecies, outfit: PetOutfitId, status: PetStatus): Promise<string> {
+  const response = await fetch(dressedFacePath(species, outfit, status))
+  if (!response.ok) throw new Error('No picture of this face.')
+  const picture = await response.blob()
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(picture)
+  })
 }
 
 export function renderPetIconSvg(input: {

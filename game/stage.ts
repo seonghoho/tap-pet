@@ -21,7 +21,7 @@ import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, P
 import { Particles, createBall, createPillow, createRainCloud, createSnack, createStar, createStormCloud } from './effects'
 import { furClock, thinFur } from './fur'
 import { HAT_HEIGHT } from './outfits'
-import { PetModel, type Quality } from './pet'
+import { PetModel, type Quality, sculptFriend } from './pet'
 import { type DropKind, type RoundEvent, LANE, SnackRound } from './snackCatch'
 import { SPECIES } from './species'
 import { World, createPodium, groundHeight } from './world'
@@ -49,6 +49,25 @@ const LIGHTER = [
 // On phones, a friend nobody is touching is drawn at half speed: cooler hands, longer battery.
 const REST_AFTER = 6
 const REST_PAUSE = 0.03
+
+// Lets waiting touches and paints through, but only after a good stretch of work.
+// (A message rather than a timer: timers in a hidden tab wait a second each.)
+function breather(): () => Promise<void> {
+  let since = performance.now()
+
+  return async () => {
+    if (performance.now() - since < 12) return
+    await new Promise<void>((resolve) => {
+      const { port1, port2 } = new MessageChannel()
+      port1.onmessage = () => {
+        port1.close()
+        resolve()
+      }
+      port2.postMessage(null)
+    })
+    since = performance.now()
+  }
+}
 
 export function supportsWebGL(): boolean {
   try {
@@ -98,6 +117,7 @@ export class GameStage {
   private readonly podium: ReturnType<typeof createPodium>
   private snack: Group | null = null
   private world: World | null = null
+  private isGone = false
   private pet: PetModel | null = null
 
   private mode: StageMode = 'home'
@@ -154,11 +174,15 @@ export class GameStage {
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
+    // Reading shader logs back makes the page wait for the graphics card.
+    this.renderer.debug.checkShaderErrors = Boolean(import.meta.dev)
     this.quality = detectQuality(this.renderer.getContext())
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'low' ? 1 : 2))
     this.renderer.toneMapping = NeutralToneMapping
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFSoftShadowMap
+    if (this.quality !== 'high') this.renderer.shadowMap.autoUpdate = false
+    this.renderer.shadowMap.needsUpdate = true
     if (this.quality === 'low') this.lighten()
     this.lights = lightScene(this.scene, this.quality === 'high' ? 2048 : 1024)
     this.podium = createPodium(this.quality)
@@ -191,7 +215,60 @@ export class GameStage {
     this.frame = requestAnimationFrame(loop)
   }
 
+  // Makes a friend and the island in small steps, so the page keeps answering meanwhile,
+  // and lets the graphics card get ready before the first picture.
+  async prepare(species: PetSpecies, withWorld: boolean): Promise<void> {
+    const breathe = breather()
+    if (this.pet?.species !== species) {
+      for (const _ of sculptFriend(species)) await breathe()
+      this.setPet(species)
+      await breathe()
+    }
+    if (withWorld && !this.world) {
+      const world = new World(this.quality)
+      for (const _ of world.build()) await breathe()
+      if (this.isGone || this.world) return
+      this.addWorld(world)
+      world.root.visible = this.mode === 'home'
+      const placed: PetIsland['placed'] = {}
+      for (const [slot, id] of Object.entries(this.decor)) {
+        Object.assign(placed, { [slot]: id })
+        world.setDecor(placed)
+        await breathe()
+      }
+      world.setDecor(this.decor)
+    }
+    if (this.isGone) return
+    // Shaders depend on which lamps are lit, so get ready with the coming scene in view.
+    const shown = [this.world?.root.visible, this.podium.root.visible] as const
+    if (this.world) this.world.root.visible = withWorld
+    this.podium.root.visible = !withWorld
+    const compiled = this.renderer.compileAsync(this.scene, this.camera)
+    if (this.world) this.world.root.visible = shown[0]!
+    this.podium.root.visible = shown[1]
+    // A graphics card that never answers must not keep the game closed.
+    await Promise.race([
+      compiled,
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ])
+    // Where compiling cannot run in parallel, wait for one program at a time.
+    for (const program of [...this.renderer.info.programs ?? []]) {
+      if (this.isGone) return
+      program.getUniforms()
+      await breathe()
+    }
+  }
+
+  private addWorld(world: World): void {
+    this.world = world
+    world.setUnlocks(this.unlocks)
+    world.setNight(this.night)
+    world.setSignName(this.name)
+    this.scene.add(world.root)
+  }
+
   dispose(): void {
+    this.isGone = true
     cancelAnimationFrame(this.frame)
     this.frame = 0
     this.pet?.dispose()
@@ -201,12 +278,11 @@ export class GameStage {
   setMode(mode: StageMode): void {
     this.mode = mode
     if (mode === 'home' && !this.world) {
-      this.world = new World(this.quality)
-      this.world.setUnlocks(this.unlocks)
-      this.world.setNight(this.night)
-      this.world.setSignName(this.name)
-      this.world.setDecor(this.decor)
-      this.scene.add(this.world.root)
+      // Normally made by prepare(); this is for an owner who could not wait.
+      const world = new World(this.quality)
+      for (const _ of world.build());
+      this.addWorld(world)
+      world.setDecor(this.decor)
     }
     if (this.world) this.world.root.visible = mode === 'home'
     this.podium.root.visible = mode === 'adopt'
@@ -406,7 +482,8 @@ export class GameStage {
     this.world?.update(this.still ? 0 : dt, this.still ? 0 : this.time)
     this.particles.update(dt)
     this.drawn += 1
-    if (this.drawn % 3 === 0) this.renderer.shadowMap.needsUpdate = true
+    // The sun stands still and friends move gently: phones redraw shadows every other frame.
+    if (this.drawn % (this.renderer.shadowMap.autoUpdate ? 1 : this.step >= LIGHTER.length ? 3 : 2) === 0) this.renderer.shadowMap.needsUpdate = true
     this.renderer.render(this.scene, this.camera)
   }
 

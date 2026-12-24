@@ -64,6 +64,16 @@ function geometryOf(sculpture: Sculpture): BufferGeometry {
   return geometry
 }
 
+// Makes a friend's parts ahead of time, one per step.
+export function* sculptFriend(species: PetSpecies): Generator<void, void> {
+  const { head, body, ear, arm, foot, tail } = SPECIES[species]
+  for (const part of [head, body, ear?.sculpture, arm.sculpture, foot.sculpture, tail?.sculpture]) {
+    if (!part) continue
+    geometryOf(part)
+    yield
+  }
+}
+
 class Spring {
   value = 0
   velocity = 0

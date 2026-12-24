@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isSuggestedName } from '~/constants/petNames'
 import { useHead } from '#app'
 import type { DecorId, PetAction, PetDailyGoalId, PetOutfitId, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
-import { getPetFace } from '~/utils/petArt'
+import { getPetFace, loadDressedFace } from '~/utils/petArt'
 import { getDisguiseTitleValue, getTabPresentation, svgToDataUrl } from '~/utils/tabPresentation'
 import { isGoalComplete } from '~/utils/petDailyGoal'
 import { getDecor, getLevelUpCoins } from '~/utils/petIsland'
@@ -242,19 +242,18 @@ watch(
     if (STREAK_MILESTONES.has(days) && !celebration.value) showCelebration({ kind: 'streak', days })
   },
 )
-// The tab icon wears the outfit too, photographed from the 3D model when it changes.
+// The tab icon wears the outfit too.
 watch(
   () => [currentPet.value?.species, effectiveStatus.value, ownedOutfit.value] as const,
   async ([species, status, outfit]) => {
     outfitFace.value = null
     if (!import.meta.client || !species || !outfit) return
     try {
-      const { renderPortrait } = await import('~/game/portrait')
-      const face = renderPortrait({ species, status, outfit, crop: 'head', size: 64 })
+      const face = await loadDressedFace(species, outfit, status)
       const isCurrent = currentPet.value?.species === species && effectiveStatus.value === status && ownedOutfit.value === outfit
       if (isCurrent) outfitFace.value = face
     } catch {
-      // No WebGL: the tab icon simply stays undressed.
+      // No connection: the tab icon simply stays undressed.
     }
   },
   { immediate: true },
