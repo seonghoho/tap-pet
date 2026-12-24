@@ -20,6 +20,7 @@ const emit = defineEmits<{
 const { locale, messages, setLocale } = useLocale()
 const { copyText } = useClipboard()
 const shop = useEntitlements()
+const { isOn: isSoundOn, setSound } = useSound()
 const analyticsConsent = useAnalyticsConsent()
 
 const draftName = ref(props.name)
@@ -114,6 +115,10 @@ function importCode(): void {
       <span>{{ messages.locale.label }}</span>
       <LocaleSwitcher :selected-locale="locale" :label="messages.locale.label" @select="setLocale" />
     </div>
+    <label class="toggle">
+      <input type="checkbox" :checked="isSoundOn" @change="setSound(isChecked($event))">
+      <span>{{ messages.settings.sound }}<small>{{ messages.settings.soundHint }}</small></span>
+    </label>
   </section>
 
   <section class="card">

@@ -1,6 +1,6 @@
 // Clay models for the interface icons. Only used by tools/render-sprites.mjs.
 import { Group, Mesh, MeshStandardMaterial } from 'three'
-import { createBall, createSnack } from '~/game/effects'
+import { createBall, createSnack, createStar } from '~/game/effects'
 import { type Blob, type Paint, sculpt } from '~/game/sculpt'
 
 function clay(color: string, blobs: Blob[], paints: Paint[] = [], cell = 0.022): Mesh {
@@ -49,6 +49,14 @@ export const CLAY_ICONS: Record<string, () => Group> = {
       clay('#c98650', kibble),
       snack,
     )
+  },
+  star() {
+    const star = createStar()
+    star.scale.setScalar(1.75)
+    star.rotation.z = 0.12
+    star.position.y = -0.04
+
+    return group(star)
   },
   play() {
     const ball = createBall()

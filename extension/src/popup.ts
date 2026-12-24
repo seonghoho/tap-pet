@@ -1,5 +1,5 @@
 // Toolbar popup: see the pet, care for it, or move it between the website and the extension.
-import { DEFAULT_PET_NAMES } from '~/constants/pet'
+import { getSuggestedName, isSuggestedName } from '~/constants/petNames'
 import { PET_OUTFITS } from '~/constants/shop'
 import type { PetAction, PetOutfitId, PetSpecies, PetState, PetStatus } from '~/types/pet'
 import { type Entitlement, mergeEntitlements, normalizeEntitlements, ownsProduct } from '~/utils/entitlements'
@@ -8,7 +8,7 @@ import { GameStage, supportsWebGL } from '~/game/stage'
 import { type PetBackup, decodePetBackupWithPurchases, encodePetBackup } from '~/utils/petBackup'
 import { getActiveStreak } from '~/utils/petStreak'
 import { pickVoiceLine } from '~/utils/petVoice'
-import { getMessages } from './messages'
+import { getMessages, pickLocale } from './messages'
 import { getActionLimitInfo } from '~/utils/petActionLimit'
 import { adoptPet, careFor, loadPet, remainingCare, serializePet, statusOf, visibleOutfit, wearOutfit } from './petCore'
 import { ENTITLEMENTS_KEY, NOTIFY_KEY, PET_KEY, readStorage, writeStorage } from './storage'
@@ -17,6 +17,7 @@ const SPECIES: PetSpecies[] = ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'h
 const ACTIONS: PetAction[] = ['feed', 'play', 'sleep', 'wash']
 
 const messages = getMessages()
+const locale = pickLocale(navigator.language)
 const root = document.getElementById('app')!
 let pet: PetState | null = null
 let entitlements: Entitlement[] = []
@@ -263,7 +264,7 @@ function renderAdoption(): HTMLElement {
   showScene(scene, chosen, 'happy', null)
   const nameInput = el('input', 'adopt__name')
   nameInput.maxLength = 12
-  nameInput.value = DEFAULT_PET_NAMES[chosen]
+  nameInput.value = getSuggestedName(chosen, locale)
 
   for (const species of SPECIES) {
     const option = el('button', `adopt__option${species === chosen ? ' adopt__option--active' : ''}`)
@@ -274,9 +275,9 @@ function renderAdoption(): HTMLElement {
     face.alt = ''
     option.append(face)
     option.addEventListener('click', () => {
+      if (!nameInput.value.trim() || isSuggestedName(nameInput.value, chosen)) nameInput.value = getSuggestedName(species, locale)
       chosen = species
       stage?.setPet(species)
-      nameInput.value = DEFAULT_PET_NAMES[species]
       grid.querySelectorAll('.adopt__option').forEach((node) => node.classList.remove('adopt__option--active'))
       option.classList.add('adopt__option--active')
     })
@@ -286,7 +287,7 @@ function renderAdoption(): HTMLElement {
   const start = el('button', 'primary', messages.setup.naming.start)
   start.type = 'button'
   start.addEventListener('click', () => {
-    pet = adoptPet(chosen, nameInput.value.trim() || DEFAULT_PET_NAMES[chosen], Date.now())
+    pet = adoptPet(chosen, nameInput.value.trim() || getSuggestedName(chosen, locale), Date.now())
     void save().then(render)
   })
 

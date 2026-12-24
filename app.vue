@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { DEFAULT_PET_NAMES } from '~/constants/pet'
+import { isSuggestedName } from '~/constants/petNames'
 import { useHead } from '#app'
 import type { PetAction, PetOutfitId, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
 import { getPetFace } from '~/utils/petArt'
@@ -8,8 +8,10 @@ import { getDisguiseTitleValue, getTabPresentation, svgToDataUrl } from '~/utils
 import { getAvailableLevelUnlocks } from '~/utils/petLevelUnlocks'
 import { pickVoiceLine } from '~/utils/petVoice'
 import { resolveThemeId } from '~/utils/theme'
-import { readInviteSpecies } from '~/utils/shareLink'
+import { GAME_RECORD_KEY, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
+import { type Challenge, readChallenge, readInviteSpecies, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
 import type { Celebration } from '~/components/CelebrationCard.vue'
+import type { RoundOutcome, RoundWorld } from '~/components/SnackGame.vue'
 
 // Streak days worth a celebration card.
 const STREAK_MILESTONES = new Set([3, 7, 14, 30, 50, 100])
@@ -37,7 +39,15 @@ const browsing = ref<PetSpecies>('cat')
 // An outfit being tried on in the closet; undefined means "wear what is saved".
 const tryOn = ref<PetOutfitId | null | undefined>(undefined)
 const outfitFace = ref<string | null>(null)
-const world = ref<{ stroke: () => void, cheer: () => void, celebrateCare: () => void } | null>(null)
+const world = ref<RoundWorld & { stroke: () => void, celebrateCare: () => void } | null>(null)
+const isWorldLive = ref(false)
+const isPlaying = ref(false)
+const isRoundRunning = ref(false)
+// A friend's dare from the link; it opens the game as soon as there is a pet and a world.
+const challenge = ref<Challenge | null>(null)
+const gameRecord = ref(normalizeGameRecord(null))
+let afterGame: Celebration | null = null
+const { playSound, restoreSound } = useSound()
 const viewport = ref({ width: 1280, height: 800 })
 const voiceSeed = ref(0)
 const flashLine = ref('')
@@ -63,6 +73,14 @@ onMounted(() => {
   if (invitedSpecies.value) {
     trackEvent('invite_landed', { species: invitedSpecies.value, has_pet: Boolean(pet.petState.value) })
   }
+  restoreSound()
+  try {
+    gameRecord.value = normalizeGameRecord(JSON.parse(localStorage.getItem(GAME_RECORD_KEY) ?? 'null'))
+  } catch {
+    // No readable record: start from zero.
+  }
+  challenge.value = readChallenge(window.location.search, takeChallengerName())
+  if (challenge.value) trackEvent('challenge_landed', { has_pet: Boolean(pet.petState.value) })
   if (invitedSpecies.value) browsing.value = invitedSpecies.value
   measure()
   window.addEventListener('resize', measure)
@@ -130,10 +148,11 @@ const insets = computed(() => {
       ? { top: 140, right: 480, bottom: 60, left: 40 }
       : { top: 104, right: 0, bottom: Math.min(452, height * 0.55), left: 0 }
   }
-  if (celebration.value) {
+  if (isRoundRunning.value) return { top: 70, right: 0, bottom: 10, left: 0 }
+  if (celebration.value || isPlaying.value) {
     return isWide.value
       ? { top: 110, right: 460, bottom: 60, left: 0 }
-      : { top: 100, right: 0, bottom: Math.min(420, height * 0.5), left: 0 }
+      : { top: 100, right: 0, bottom: Math.min(420, height * (isPlaying.value ? 0.62 : 0.5)), left: 0 }
   }
   if (sheet.value) {
     return isWide.value
@@ -157,6 +176,7 @@ const menu = computed(() => [
   { id: 'closet' as const, icon: 'closet', label: messages.value.game.closet, alert: false },
   { id: 'settings' as const, icon: 'settings', label: messages.value.game.settings, alert: false },
 ])
+const isHudHidden = computed(() => Boolean(celebration.value) || isPlaying.value)
 const activeMenu = computed(() => menu.value.find((item) => item.id === sheet.value) ?? null)
 
 useTabTitle({
@@ -252,6 +272,7 @@ watch(
 function showCelebration(next: Celebration): void {
   celebration.value = next
   sheet.value = null
+  playSound('cheer')
   world.value?.cheer()
   trackEvent('celebration_shown', { kind: next.kind, value: next.kind === 'level' ? next.level : next.days })
 }
@@ -273,7 +294,7 @@ function handleSpeciesSelect(species: PetSpecies, name: string): void {
   trackEvent('pet_created', {
     species,
     title_mode: effectiveSettings.value.titleMode,
-    custom_name: name !== DEFAULT_PET_NAMES[species],
+    custom_name: !isSuggestedName(name, species),
     source: invitedSpecies.value ? 'invite' : 'direct',
     invited_same_species: invitedSpecies.value === species,
   })
@@ -284,6 +305,8 @@ function handleAction(action: PetAction): void {
   const usedBefore = pet.actionLimitInfo.value.used
   pet.performAction(action)
   if (pet.actionLimitInfo.value.used === usedBefore) return
+
+  playSound(action)
 
   trackEvent('care_performed', {
     action,
@@ -320,13 +343,56 @@ function say(line: string, ms: number): void {
 
 function handleStroke(): void {
   if (!currentPet.value) return
+  playSound('pet')
   const lines = messages.value.voice.petted
   say(lines[strokeCount % lines.length] ?? '', 2200)
   if (strokeCount === 0) trackEvent('pet_patted', {})
   strokeCount += 1
 }
 
+watch(
+  () => Boolean(challenge.value && currentPet.value && isWorldLive.value),
+  (isReady) => {
+    if (isReady) openGame()
+  },
+)
+
+function openGame(): void {
+  playSound('tap')
+  sheet.value = null
+  tryOn.value = undefined
+  isPlaying.value = true
+}
+
+function closeGame(): void {
+  isPlaying.value = false
+  isRoundRunning.value = false
+  if (challenge.value) {
+    challenge.value = null
+    window.history.replaceState(window.history.state, '', withoutChallenge(window.location.href))
+  }
+  if (afterGame) showCelebration(afterGame)
+  afterGame = null
+}
+
+function settleRound(score: number): RoundOutcome {
+  const result = recordRound(gameRecord.value, score)
+  gameRecord.value = result.record
+  try {
+    localStorage.setItem(GAME_RECORD_KEY, JSON.stringify(result.record))
+  } catch {
+    // The record then lasts for this visit only.
+  }
+  const levelUp = pet.finishMiniGame(result.exp, result.affinityExp)
+  if (levelUp) {
+    afterGame = { kind: 'level', level: levelUp.level, unlockNames: levelUp.unlocks.map((unlock) => messages.value.levelUnlocks.rewards[unlock.id]?.name ?? '').filter(Boolean) }
+  }
+
+  return { best: result.record.best, isBest: result.isBest, exp: result.exp, affinityExp: result.affinityExp }
+}
+
 function openSheet(id: SheetId | null): void {
+  playSound('tap')
   sheet.value = sheet.value === id ? null : id
   tryOn.value = undefined
 }
@@ -397,8 +463,9 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         :insets="insets"
         :label="canvasLabel"
         @pet="handleStroke"
+        @live="isWorldLive = true"
       >
-        <template v-if="currentPet && !celebration">
+        <template v-if="currentPet && !isHudHidden">
           <ul v-if="rewards.length" class="pops" role="status">
             <li v-for="reward in rewards" :key="reward">{{ reward }}</li>
           </ul>
@@ -412,6 +479,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :title-mode="effectiveSettings.titleMode"
           :invited-species="invitedSpecies"
           :unreadable="pet.unreadableSave.value"
+          :dare="challenge ? messages.minigame.dareAdopt.replace('{name}', challenge.name || messages.minigame.someone).replace('{score}', String(challenge.score)) : undefined"
           @browse="browsing = $event"
           @select="handleSpeciesSelect"
           @update-settings="handleSettingsUpdate"
@@ -420,7 +488,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
       </main>
 
       <main v-else class="hud">
-        <header class="plate">
+        <header v-show="!isPlaying" class="plate">
           <button class="plate__face" type="button" :aria-label="messages.voice.petLabel.replace('{name}', currentPet.name)" @click="world?.stroke()">
             <img :src="outfitFace ?? getPetFace(currentPet.species, effectiveStatus)" alt="">
           </button>
@@ -434,7 +502,11 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           </div>
         </header>
 
-        <nav v-show="!celebration" class="rail" :aria-label="messages.game.menu">
+        <nav v-show="!isHudHidden" class="rail" :aria-label="messages.game.menu">
+          <button v-if="isWorldLive" class="rail__item rail__item--game" type="button" @click="openGame">
+            <img src="/ui/star.webp" alt="">
+            <span>{{ messages.minigame.menu }}</span>
+          </button>
           <button
             v-for="item in menu"
             :key="item.id"
@@ -453,7 +525,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           </button>
         </nav>
 
-        <div v-if="!sheet && !celebration" class="notices">
+        <div v-if="!sheet && !isHudHidden" class="notices">
           <section v-if="pet.returnReport.value" class="notice return-report" aria-live="polite">
             <p>{{ messages.returnReport.elapsed[pet.returnReport.value.bucket] }}</p>
             <strong>{{ messages.returnReport.status[pet.returnReport.value.status].replace('{name}', currentPet.name) }}</strong>
@@ -462,7 +534,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         </div>
 
         <CareDock
-          v-show="isWide ? !celebration : !sheet && !celebration"
+          v-show="!isHudHidden && (isWide || !sheet)"
           :stats="currentPet.stats"
           :last-played-at="currentPet.lastPlayedAt"
           :cooldowns="pet.actionCooldowns.value"
@@ -470,7 +542,9 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :limit="pet.actionLimitInfo.value"
           :recommended="pet.recommendedCareAction.value?.action ?? null"
           @action="handleAction"
+          :can-play-game="isWorldLive"
           @recharge="handleRecharge"
+          @game="openGame"
         />
 
         <Transition name="sheet">
@@ -506,6 +580,21 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
             />
           </GameSheet>
         </Transition>
+
+        <SnackGame
+          v-if="isPlaying && world"
+          :world="world"
+          :species="currentPet.species"
+          :name="currentPet.name"
+          :level="currentPet.growth.level"
+          :streak-days="pet.streakInfo.value?.current ?? 0"
+          :outfit="ownedOutfit"
+          :best="gameRecord.best"
+          :challenge="challenge"
+          :settle="settleRound"
+          @running="isRoundRunning = $event"
+          @close="closeGame"
+        />
 
         <CelebrationCard
           v-if="celebration"

@@ -13,11 +13,13 @@ const props = defineProps<{
   activeAction: PetAction | null
   limit: PetActionLimitInfo
   recommended: PetAction | null
+  canPlayGame: boolean
 }>()
 
 const emit = defineEmits<{
   action: [action: PetAction]
   recharge: []
+  game: []
 }>()
 
 const ACTIONS: PetAction[] = ['feed', 'play', 'sleep', 'wash']
@@ -87,6 +89,9 @@ function formatTime(ms: number): string {
       </div>
       <button v-if="limit.canRecharge" class="button button--main button--small" type="button" @click="emit('recharge')">
         {{ messages.actionLimit.rewardAd }} +{{ ACTION_LIMIT_AD_REWARD_USES }}
+      </button>
+      <button v-else-if="canPlayGame" class="button button--main button--small" type="button" @click="emit('game')">
+        {{ messages.minigame.title }}
       </button>
       <small v-else>{{ messages.actionLimit.rechargeUsed }}</small>
     </div>

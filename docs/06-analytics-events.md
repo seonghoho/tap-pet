@@ -20,6 +20,7 @@
 | 위장 모드 선호 | `pet_created.title_mode`, `title_mode_changed` 비율 | |
 | 제한 마찰 | 세션당 `care_limit_reached` 비율, 그중 `care_recharge_used` 비율 | |
 | 바이럴 계수 (K) | 공유 1건당 `pet_created(source=invite)` 수 × 활성 사용자당 공유 수 | `share_card_created`, `invite_landed`, `pet_created` |
+| 도전장 전환 | `challenge_landed` → `game_started(source=challenge)` 비율, `game_started` 중 `again` 비율 | |
 | 구매 전환 | `checkout_started` → `purchase_completed` 비율, 상점 노출 대비 구매율 | `shop_viewed`, `checkout_started`, `purchase_completed` |
 
 ## 첫 주 퍼널
@@ -46,7 +47,7 @@
 | `title_mode_changed` | `mode` | 탭 제목 모드 변경 (온보딩/설정) |
 | `notifications_toggled` | `enabled` | 알림 설정을 켜거나 끔 (권한 허용 후) |
 | `notification_shown` | `status` | 브라우저 알림을 실제로 띄움 |
-| `share_card_created` | `result` (`shared`/`downloaded`), `source` (`panel`/`celebration`) | 친구 카드 공유 또는 저장 |
+| `share_card_created` | `result` (`shared`/`downloaded`), `source` (`panel`/`celebration`/`challenge`) | 친구 카드 공유 또는 저장 |
 | `celebration_shown` | `kind` (`level`/`streak`), `value` | 레벨 업 또는 연속 돌봄 3·7·14·30·50·100일 축하 카드 |
 | `backup_exported` | – | 백업 코드 복사 성공 |
 | `backup_imported` | `ok` | 백업 코드 불러오기 시도 |
@@ -54,6 +55,10 @@
 | `send_to_desktop` | `result` (`shared`/`copied`) | 휴대폰에서 "PC로 링크 보내기" |
 | `pet_patted` | – | 페이지를 연 뒤 처음 펫을 쓰다듬음 (방문당 1회) |
 | `shop_viewed` | `source` (`closet`) | 꾸미기 창(옷 입혀보기 + 상점)을 엶 |
+| `game_started` | `source` (`home`/`challenge`/`again`) | 간식 받기 한 판 시작 |
+| `game_finished` | `score`, `best`, `rival` (`none`/`won`/`lost`/`draw`) | 한 판을 끝까지 함 (중간에 나가면 없음) |
+| `challenge_landed` | `has_pet` | 친구의 도전장 링크로 들어옴 |
+| `sound_toggled` | `enabled` | 소리를 켜거나 끔 |
 | `outfit_tried` | `outfit` | 옷 팩 없이 옷을 입혀봄 |
 | `checkout_started` | `product` | 토스 결제창을 열기 직전 |
 | `purchase_completed` | `product`, `amount` | 서버 승인 후 구매 기록 저장 |

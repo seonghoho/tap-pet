@@ -1,5 +1,6 @@
 // The camera, lights and direction: one canvas that plays the whole game world.
 import {
+  type Object3D,
   CanvasTexture,
   DirectionalLight,
   Group,
@@ -17,9 +18,10 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { PetAction, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
-import { Particles, createBall, createPillow, createRainCloud, createSnack } from './effects'
+import { Particles, createBall, createPillow, createRainCloud, createSnack, createStar, createStormCloud } from './effects'
 import { furClock, thinFur } from './fur'
 import { PetModel, type Quality } from './pet'
+import { type DropKind, type RoundEvent, LANE, SnackRound } from './snackCatch'
 import { SPECIES } from './species'
 import { World, createPodium, groundHeight } from './world'
 
@@ -28,6 +30,9 @@ export type Insets = { top: number, right: number, bottom: number, left: number 
 
 const DAY = { top: '#7ccbff', middle: '#c4ebff', bottom: '#fff4dc' }
 const NIGHT = { top: '#232a63', middle: '#4a4796', bottom: '#8f78c9' }
+
+// Where the friend stands while catching snacks: in front of the house, under open sky.
+const ROUND_Z = 1.35
 
 // What a machine that cannot keep up gives away, one step at a time.
 const LIGHTER = [
@@ -121,6 +126,21 @@ export class GameStage {
   private readonly drops = { next: 0 }
   private backdropKey = ''
 
+  private shot = ''
+  private shotBlend = 1
+  private shotFrom = { distance: 0, y: 0 }
+  private distance = 0
+  private targetY = 0
+
+  // Snack catching.
+  private round: SnackRound | null = null
+  private onRound: ((event: RoundEvent, round: SnackRound) => void) | null = null
+  private readonly rain = new Map<number, Object3D>()
+  private readonly spare: Record<DropKind, Object3D[]> = { snack: [], gold: [], storm: [] }
+  private steerX = 0
+  private steerKey = 0
+  private munchUntil = 0
+
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
     this.quality = detectQuality(this.renderer.getContext())
@@ -148,6 +168,7 @@ export class GameStage {
       this.last = now
       this.watchSpeed(elapsed)
       // The first frame's timestamp can predate start(); time must never run backwards.
+      this.playRound(Math.min(Math.max(elapsed, 0), 0.25))
       this.tick(Math.min(Math.max(elapsed, 0), 0.05))
     }
     this.frame = requestAnimationFrame(loop)
@@ -179,6 +200,7 @@ export class GameStage {
 
   setPet(species: PetSpecies): void {
     if (this.pet?.species === species) return
+    this.spare.snack.length = 0
     this.pet?.dispose()
     this.pet = new PetModel(species, this.quality)
     this.pet.wear(this.outfit)
@@ -269,6 +291,43 @@ export class GameStage {
     )
   }
 
+  // Starts a round of snack catching; every event also hands over the round's state.
+  startRound(seed: number, onRound: (event: RoundEvent, round: SnackRound) => void): void {
+    this.stopRound()
+    this.round = new SnackRound(seed)
+    this.onRound = onRound
+    this.steerX = 0
+    this.steerKey = 0
+    this.orbitTarget = 0
+  }
+
+  stopRound(): void {
+    this.round = null
+    this.onRound = null
+    for (const [id] of this.rain) this.clearDrop(id)
+    this.nextWalk = this.time + 3
+    this.walkTo.set(0, 0.5)
+  }
+
+  get isPlaying(): boolean {
+    return this.round !== null && !this.round.isOver
+  }
+
+  // The friend runs to wherever the finger or mouse is.
+  steer(clientX: number): void {
+    const rect = this.canvas.getBoundingClientRect()
+    const ray = new Raycaster()
+    ray.setFromCamera(new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 0), this.camera)
+    const { origin, direction } = ray.ray
+    this.steerX = origin.x + (direction.x / direction.z) * (ROUND_Z - origin.z)
+  }
+
+  steerByKey(direction: -1 | 0 | 1): void {
+    // Letting go stops right here instead of running back to the mouse.
+    if (direction === 0 && this.round) this.steerX = this.round.x
+    this.steerKey = direction
+  }
+
   // Sideways drag: spins the friend on the podium, or walks the camera around the island.
   drag(dx: number): void {
     if (this.mode === 'adopt') this.spin += dx * 0.011
@@ -316,6 +375,58 @@ export class GameStage {
     this.renderer.render(this.scene, this.camera)
   }
 
+  private playRound(elapsed: number): void {
+    const { round } = this
+    if (!round || round.isOver) return
+    const events = round.advance(elapsed, this.steerKey ? this.steerKey * LANE : this.steerX)
+    const seen = new Set<number>()
+    for (const drop of round.drops) {
+      seen.add(drop.id)
+      let object = this.rain.get(drop.id)
+      if (!object) {
+        object = this.spare[drop.kind].pop() ?? this.createDrop(drop.kind)
+        object.userData.kind = drop.kind
+        this.scene.add(object)
+        this.rain.set(drop.id, object)
+      }
+      object.position.set(drop.x, drop.y, ROUND_Z + 0.15)
+      const swing = this.time * 3 + drop.id
+      if (drop.kind === 'snack') object.rotation.set(0, 0, Math.sin(swing) * 0.5)
+      if (drop.kind === 'gold') object.rotation.y = Math.sin(swing) * 0.7
+    }
+    for (const id of this.rain.keys()) if (!seen.has(id)) this.clearDrop(id)
+
+    for (const event of events) {
+      if (event.type === 'catch' || event.type === 'gold') {
+        this.munchUntil = this.time + 0.22
+        this.pet?.poke(0.5)
+        this.particles.emit(event.type === 'gold' ? 'star' : 'crumb', event.type === 'gold' ? 14 : 5, this.above(-0.8), 0.4)
+      } else if (event.type === 'miss') {
+        this.particles.emit('crumb', 4, { x: event.x, y: 0.3, z: ROUND_Z }, 0.2)
+      } else if (event.type === 'storm') {
+        this.particles.emit('drop', 12, this.above(0.1), 0.5)
+      }
+      this.onRound?.(event, round)
+    }
+  }
+
+  private createDrop(kind: DropKind): Object3D {
+    if (kind === 'gold') return createStar()
+    if (kind === 'storm') return createStormCloud()
+    const snack = createSnack(this.pet?.species ?? 'cat')
+    snack.scale.setScalar(1.35)
+
+    return snack
+  }
+
+  private clearDrop(id: number): void {
+    const object = this.rain.get(id)
+    if (!object) return
+    object.removeFromParent()
+    this.rain.delete(id)
+    this.spare[object.userData.kind as DropKind].push(object)
+  }
+
   private above(offset = 0): { x: number, y: number, z: number } {
     const { x, y, z } = this.spot.position
 
@@ -337,6 +448,11 @@ export class GameStage {
         cheering: this.time < this.cheerUntil,
         still: this.still,
       })
+      return
+    }
+
+    if (this.round) {
+      this.runForSnacks(dt, this.round)
       return
     }
 
@@ -375,18 +491,39 @@ export class GameStage {
     })
   }
 
+  private runForSnacks(dt: number, round: SnackRound): void {
+    const { position } = this.spot
+    position.x = MathUtils.damp(position.x, round.x, 30, dt)
+    position.z = MathUtils.damp(position.z, ROUND_Z, 8, dt)
+    position.y = groundHeight(position.x, position.z) + 0.05
+    const speed = Math.min(1, Math.abs(round.velocity) / 3)
+    this.facing = MathUtils.damp(this.facing, MathUtils.clamp(round.velocity * 0.16, -0.75, 0.75), 14, dt)
+    this.spot.rotation.y = this.facing
+    this.pet?.update(dt, this.time, {
+      mood: round.isDizzy ? 'bored' : 'happy',
+      action: this.time < this.munchUntil ? 'feed' : null,
+      // Never quite still, so it munches on its feet instead of sitting down.
+      walk: Math.max(0.15, speed * 1.5),
+      // Eyes on the sky.
+      look: { x: 0, y: 0.9 },
+      petted: false,
+      cheering: this.time < this.cheerUntil,
+      still: false,
+    })
+  }
+
   // Props and particles for whatever is happening now.
   private direct(dt: number): void {
     this.actionTime += dt
     const t = this.actionTime
-    const { action } = this
+    const action = this.round ? null : this.action
     const every = (seconds: number, run: () => void) => {
       if (this.time < this.drops.next) return
       this.drops.next = this.time + seconds
       run()
     }
 
-    this.pillow.visible = action === 'sleep' || (this.mode === 'home' && this.mood === 'sleepy' && !action && this.time > this.pettedUntil)
+    this.pillow.visible = action === 'sleep' || (this.mode === 'home' && !this.round && this.mood === 'sleepy' && !action && this.time > this.pettedUntil)
     this.cloud.visible = action === 'wash'
     this.ball.visible = action === 'play'
     if (this.snack) {
@@ -430,13 +567,30 @@ export class GameStage {
       height: Math.max(120, height - this.insets.top - this.insets.bottom),
     }
     this.orbit = MathUtils.damp(this.orbit, this.orbitTarget, 6, dt)
-    const wanted = this.mode === 'adopt' ? { width: 3.0, height: 3.5 } : { width: 3.7, height: 4.4 }
+    const wanted = this.round
+      ? { width: 5.3, height: 5.6 }
+      : this.mode === 'adopt' ? { width: 3.0, height: 3.5 } : { width: 3.7, height: 4.4 }
     const perUnit = 2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2))
-    const distance = Math.max((wanted.height * height) / free.height, (wanted.width * height) / free.width) / perUnit
-    const target = this.mode === 'adopt'
+    const distanceNow = Math.max((wanted.height * height) / free.height, (wanted.width * height) / free.width) / perUnit
+    // Changing shots glides; everything else follows the window at once.
+    const shot = this.round ? 'round' : this.mode
+    if (shot !== this.shot) {
+      this.shotBlend = this.shot && shot !== 'adopt' && this.shot !== 'adopt' ? 0 : 1
+      this.shotFrom = { distance: this.distance, y: this.targetY }
+      this.shot = shot
+    }
+    this.shotBlend = Math.min(1, this.shotBlend + dt * 1.6)
+    const glide = MathUtils.smoothstep(this.shotBlend, 0, 1)
+    const distance = MathUtils.lerp(this.shotFrom.distance, distanceNow, glide)
+    this.distance = distance
+    const target = this.round
+      ? new Vector3(0, 2.35, ROUND_Z)
+      : this.mode === 'adopt'
       ? new Vector3(0, 1.12, 0)
       : new Vector3(this.spot.position.x * 0.35, 1.2, this.spot.position.z * 0.35)
-    const pitch = this.mode === 'adopt' ? 0.1 : 0.2
+    target.y = MathUtils.lerp(this.shotFrom.y, target.y, glide)
+    this.targetY = target.y
+    const pitch = this.mode === 'adopt' ? 0.1 : 0.2 - (this.round ? glide * 0.1 : 0)
     this.camera.position.set(
       target.x + Math.sin(this.orbit) * Math.cos(pitch) * distance,
       target.y + Math.sin(pitch) * distance,

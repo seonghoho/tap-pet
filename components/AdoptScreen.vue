@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { DEFAULT_PET_NAMES } from '~/constants/pet'
+import { getSuggestedName, isSuggestedName } from '~/constants/petNames'
 import type { PetSettings, PetSpecies, TitleMode } from '~/types/pet'
 import { getPetFace } from '~/utils/petArt'
 
@@ -13,6 +13,8 @@ const props = defineProps<{
   titleMode: TitleMode
   invitedSpecies?: PetSpecies | null
   unreadable?: boolean
+  // Shown instead of the invite line when a friend's dare is waiting.
+  dare?: string
 }>()
 
 const emit = defineEmits<{
@@ -21,14 +23,14 @@ const emit = defineEmits<{
   updateSettings: [settings: Partial<PetSettings>]
 }>()
 
-const { messages } = useLocale()
-const draftName = ref<string>(DEFAULT_PET_NAMES[props.species])
+const { locale, messages } = useLocale()
+const draftName = ref(getSuggestedName(props.species, locale.value))
 const label = computed(() => messages.value.species[props.species].label)
 const isInvite = computed(() => props.invitedSpecies === props.species)
 
-watch(() => props.species, (species, previous) => {
+watch([() => props.species, locale], ([species, language], [previous]) => {
   // Keep a name the visitor typed; swap only untouched defaults.
-  if (!draftName.value.trim() || draftName.value === DEFAULT_PET_NAMES[previous]) draftName.value = DEFAULT_PET_NAMES[species]
+  if (!draftName.value.trim() || isSuggestedName(draftName.value, previous)) draftName.value = getSuggestedName(species, language)
 })
 
 function step(direction: 1 | -1): void {
@@ -37,14 +39,15 @@ function step(direction: 1 | -1): void {
 }
 
 function start(): void {
-  emit('select', props.species, draftName.value.trim() || DEFAULT_PET_NAMES[props.species])
+  emit('select', props.species, draftName.value.trim() || getSuggestedName(props.species, locale.value))
 }
 </script>
 
 <template>
   <section class="adopt" aria-labelledby="adopt-title">
     <header class="adopt__intro">
-      <p v-if="isInvite" class="adopt__invite">{{ messages.setup.invite.eyebrow }}</p>
+      <p v-if="dare" class="adopt__invite">{{ dare }}</p>
+      <p v-else-if="isInvite" class="adopt__invite">{{ messages.setup.invite.eyebrow }}</p>
       <h1 id="adopt-title">{{ messages.setup.title }}</h1>
       <p v-if="unreadable" class="adopt__warning" role="alert">{{ messages.setup.unreadableSave }}</p>
     </header>

@@ -1,10 +1,12 @@
 import * as Sentry from '@sentry/vue'
 import posthog from 'posthog-js'
+import { takeChallengerName } from '~/utils/shareLink'
 import { isAnalyticsOptedOut, ANALYTICS_CONSENT_EVENT } from '~/composables/useAnalyticsConsent'
 
 // Product analytics (PostHog) and error reporting (Sentry). Both stay off unless their
 // public keys are configured, so local development and forks send nothing.
 export default defineNuxtPlugin((nuxtApp) => {
+  takeChallengerName()
   const config = useRuntimeConfig().public
   const environment = String(config.appEnv || 'development')
 
