@@ -13,7 +13,7 @@ import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
 import { SEASON_STAMPS } from '~/constants/seasons'
 import { GAME_RECORD_KEY, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
-import { type Challenge, type IslandView, readChallenge, readInviteSpecies, readIsland, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
+import { type Challenge, type IslandView, readChallenge, readInviteSpecies, readIsland, readLinkPath, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
 import type { CareNotificationContent } from '~/composables/useCareNotifications'
 import type { Celebration } from '~/components/CelebrationCard.vue'
 import type { RoundOutcome, RoundWorld } from '~/components/SnackGame.vue'
@@ -21,6 +21,7 @@ import type { RoundOutcome, RoundWorld } from '~/components/SnackGame.vue'
 // Streak days worth a celebration card.
 const STREAK_MILESTONES = new Set([3, 7, 14, 30, 50, 100])
 
+const linkPath = readLinkPath(useRequestURL().pathname)
 const pet = usePetStore()
 const shop = useEntitlements()
 const purchases = usePurchases()
@@ -78,6 +79,8 @@ const SEASON_SEEN_KEY = 'tab-pet:season-seen'
 let colorSchemeQuery: MediaQueryList | null = null
 
 onMounted(() => {
+  // The special address was for the chat app's preview; from here on the game lives at /.
+  if (linkPath) window.history.replaceState(window.history.state, '', `/${window.location.search}${window.location.hash}`)
   restoreLocale()
   shop.restoreEntitlements()
   pet.restorePet()
@@ -385,6 +388,20 @@ useHead(() => ({
     lang: locale.value,
   },
 }))
+if (linkPath) {
+  const { kind, species } = linkPath
+  const copy = computed(() => messages.value.linkPreview[kind])
+  const title = computed(() => copy.value.title.replace('{species}', messages.value.species[species].label))
+  const image = `${String(useRuntimeConfig().public.previewOrigin)}/og/${kind}-${species}.jpg`
+  useSeoMeta({
+    ogTitle: title,
+    ogDescription: () => copy.value.description,
+    ogImage: image,
+    ogImageAlt: title,
+    twitterTitle: title,
+    twitterImage: image,
+  })
+}
 
 function handleSpeciesSelect(species: PetSpecies, name: string): void {
   pet.initializePet(species)

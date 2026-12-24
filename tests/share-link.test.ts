@@ -1,11 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildChallengeUrl, buildIslandUrl, buildShareUrl, readChallenge, readInviteSpecies, readIsland, shareHost, withoutChallenge } from '~/utils/shareLink'
+import { buildChallengeUrl, buildIslandUrl, buildShareUrl, readChallenge, readInviteSpecies, readIsland, readLinkPath, LINK_KINDS, shareHost, withoutChallenge } from '~/utils/shareLink'
 
 describe('share link', () => {
   it('builds an invite url that round-trips the species', () => {
     const url = buildShareUrl('https://tap-pet.seonghoho.com', 'hamster')
 
-    expect(url.startsWith('https://tap-pet.seonghoho.com/?')).toBe(true)
+    expect(url.startsWith('https://tap-pet.seonghoho.com/invite/hamster?')).toBe(true)
     expect(url).toContain('utm_source=friend_card')
     expect(readInviteSpecies(new URL(url).search)).toBe('hamster')
   })
@@ -58,5 +59,23 @@ describe('share link', () => {
     for (const bad of ['', '0', '-1.', 'x.gat', '1e3', '1000']) expect(read(bad), bad).toBeNull()
     expect(read('5', 'dragon')).toBeNull()
     expect(read('5.crown.yard-castle.yard-tent.<b>')).toEqual({ species: 'cat', name: '', level: 5, outfit: null, placed: { yard: 'yard-tent' } })
+  })
+
+  it('gives every kind of link an address with its own preview picture', () => {
+    const origin = 'https://tap-pet.seonghoho.com'
+    expect(new URL(buildChallengeUrl(origin, 'cat', { seed: 42, score: 300, name: 'x' })).pathname).toBe('/dare/cat')
+    expect(new URL(buildIslandUrl(origin, { species: 'dog', name: 'x', level: 1, outfit: null, placed: {} })).pathname).toBe('/island/dog')
+    // Previews are made at build time, from lists the config has to repeat.
+    const config = readFileSync('nuxt.config.ts', 'utf8')
+    for (const kind of LINK_KINDS) {
+      expect(config).toContain(`'${kind}'`)
+      for (const species of ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'hamster']) {
+        expect(config).toContain(`'${species}'`)
+        expect(readLinkPath(`/${kind}/${species}`)).toEqual({ kind, species })
+        expect(existsSync(`public/og/${kind}-${species}.jpg`), `${kind} ${species}`).toBe(true)
+      }
+    }
+    expect(readLinkPath('/island/cat/')).toEqual({ kind: 'island', species: 'cat' })
+    for (const other of ['/', '/island', '/island/dragon', '/island/cat/x', '/api/cat']) expect(readLinkPath(other), other).toBeNull()
   })
 })

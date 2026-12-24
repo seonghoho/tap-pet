@@ -370,7 +370,7 @@ test('the last stamp of a season event brings clothes that stay', async ({ page 
   await expect(page.getByRole('button', { name: '갓', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
-const FRIENDS_ISLAND = '/?ref=share&pet=rabbit&island=9.flower-crown.yard-tent.season-blossom#by=%EB%AA%BD%EC%9D%B4'
+const FRIENDS_ISLAND = '/island/rabbit?ref=share&pet=rabbit&island=9.flower-crown.yard-tent.season-blossom#by=%EB%AA%BD%EC%9D%B4'
 
 test('a friend\'s island opens from a link, with one gift a day', async ({ page }) => {
   await seedPet(page)
@@ -379,6 +379,7 @@ test('a friend\'s island opens from a link, with one gift a day', async ({ page 
   await expect(page.getByText('방문 선물로 코인 20개를 받았어요.')).toBeVisible()
   // The name never stays in the address, where analytics could read it.
   expect(new URL(page.url()).hash).toBe('')
+  expect(new URL(page.url()).pathname).toBe('/')
   await expect(page.locator('.care')).toHaveCount(0)
 
   await page.getByRole('button', { name: '우리 섬으로 가기' }).click()
@@ -396,4 +397,15 @@ test('someone without a friend can look around, then adopt', async ({ page }) =>
   await page.getByRole('button', { name: '나도 친구 데려오기' }).click()
   await expect(page.locator('.adopt__invite')).toBeVisible()
   await expect(page.locator('.adopt__face--active')).toHaveAttribute('aria-label', '토끼')
+})
+
+test('links from friends bring their own preview, without running the game', async ({ request }) => {
+  const html = await (await request.get('/island/rabbit?ref=share&pet=rabbit&island=9')).text()
+  expect(html).toMatch(/<meta property="og:image" content="[^"]*\/og\/island-rabbit\.jpg">/)
+  expect(html).toContain('토끼네 섬에 놀러 오세요!')
+  expect(html.match(/property="og:image"/g)).toHaveLength(1)
+  expect((await request.get('/og/island-rabbit.jpg')).headers()['content-type']).toBe('image/jpeg')
+
+  const home = await (await request.get('/')).text()
+  expect(home).toMatch(/og:image" content="[^"]*\/og\.png"/)
 })

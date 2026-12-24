@@ -8,8 +8,21 @@ import { isPetOutfitId, isPetSpecies } from '~/utils/petValidation'
 // adopt the same kind of friend. The UTM tags let PostHog pageviews attribute visits.
 export const SHARE_REF = 'share'
 
-export function buildShareUrl(origin: string, species: PetSpecies): string {
-  const url = new URL('/', origin)
+// Chat apps show a picture for an address without opening the game, so each kind of link
+// has an address of its own per friend: /island/rabbit. These pages are the same game with
+// their own preview (see nuxt.config.ts and tools/render-sprites.mjs).
+export const LINK_KINDS = ['invite', 'dare', 'island'] as const
+export type LinkKind = (typeof LINK_KINDS)[number]
+
+export function readLinkPath(pathname: string): { kind: LinkKind, species: PetSpecies } | null {
+  const [, kind, species, ...rest] = pathname.replace(/\/$/, '').split('/')
+  const known = LINK_KINDS.find((item) => item === kind)
+
+  return known && isPetSpecies(species) && rest.length === 0 ? { kind: known, species } : null
+}
+
+export function buildShareUrl(origin: string, species: PetSpecies, kind: LinkKind = 'invite'): string {
+  const url = new URL(`/${kind}/${species}`, origin)
   url.searchParams.set('ref', SHARE_REF)
   url.searchParams.set('pet', species)
   url.searchParams.set('utm_source', 'friend_card')
@@ -41,7 +54,7 @@ export type Challenge = { seed: number, score: number, name: string }
 
 // A dare: the link carries the round's seed, so the friend catches the very same snacks.
 export function buildChallengeUrl(origin: string, species: PetSpecies, challenge: Challenge): string {
-  const url = new URL(buildShareUrl(origin, species))
+  const url = new URL(buildShareUrl(origin, species, 'dare'))
   url.searchParams.set('utm_source', 'challenge')
   url.searchParams.set('challenge', `${challenge.seed}.${challenge.score}`)
   // After the #, so the pet's name is never sent to a server with the page request.
@@ -79,7 +92,7 @@ export type IslandView = {
 const TOP_LEVEL = 999
 
 export function buildIslandUrl(origin: string, island: IslandView): string {
-  const url = new URL(buildShareUrl(origin, island.species))
+  const url = new URL(buildShareUrl(origin, island.species, 'island'))
   url.searchParams.set('utm_source', 'island')
   url.searchParams.set('island', [island.level, island.outfit ?? '', ...DECOR_SLOTS.flatMap((slot) => island.placed[slot] ?? [])].join('.'))
   url.hash = new URLSearchParams({ by: island.name }).toString()

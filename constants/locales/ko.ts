@@ -502,6 +502,12 @@ export const ko = {
     invalid: '코드가 맞지 않아요. 전부 복사했는지 확인해 주세요.',
     imported: '이사 완료!',
   },
+  // Shown by chat apps next to a link, before the game is opened.
+  linkPreview: {
+    invite: { title: '우리 집 {species}, 너희 집에도?', description: '같은 친구를 데려와도 되고, 다른 친구를 골라도 돼요. 가입 없이 바로 시작해요.' },
+    dare: { title: '간식 받기 도전장이 왔어요!', description: '같은 판에서 더 높은 점수를 받아보세요. 설치 없이 바로 열려요.' },
+    island: { title: '{species}네 섬에 놀러 오세요!', description: '친구가 꾸민 섬을 구경하고 쓰다듬어 주세요. 설치 없이 바로 열려요.' },
+  },
   visit: {
     title: '{name}의 섬',
     hello: '놀러 와 줘서 고마워요!',

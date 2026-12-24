@@ -7,8 +7,9 @@
 //   extension/static/icons   extension icons
 //   public/app/*.png         home-screen and notification icons
 //   public/og.png            link preview
+//   public/og/*.jpg          previews of links friends send: invite, dare, island
 // Run after changing anything in game/: npm run sprites
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -106,5 +107,37 @@ await page.setContent(`<link rel="stylesheet" href="https://fonts.googleapis.com
 ${crew.map((src, i) => `<img src="${src}" style="left:${-18 + i * 194}px;bottom:${[44, 64, 74, 74, 64, 44][i]}px">`).join('')}`, { waitUntil: 'load' })
 await page.evaluate(() => document.fonts.ready)
 await page.screenshot({ path: resolve(root, 'public/og.png') })
+
+// Previews for links from friends. No words but the name: chat apps add the title themselves.
+const ISLANDS = {
+  cat: [{ garden: 'garden-pond', yard: 'yard-pinwheel', sky: 'sky-balloon' }, 'ribbon'],
+  dog: [{ garden: 'garden-campfire', yard: 'yard-tent', sky: 'sky-rainbow', roof: 'roof-honey' }, 'scarf'],
+  hedgehog: [{ garden: 'garden-picnic', yard: 'yard-tent', season: 'season-autumn', sky: 'sky-balloon' }, null],
+  rabbit: [{ garden: 'garden-tulips', yard: 'yard-pinwheel', season: 'season-blossom', roof: 'roof-mint', sky: 'sky-rainbow' }, 'flower-crown'],
+  penguin: [{ garden: 'garden-campfire', yard: 'yard-snowman', season: 'season-snow', roof: 'roof-lavender', sky: 'sky-whale' }, 'scarf'],
+  hamster: [{ garden: 'garden-picnic', yard: 'yard-pinwheel', sky: 'sky-whale', roof: 'roof-honey' }, 'party-hat'],
+}
+const logo = '<h1>Tab Pet</h1>'
+const picture = (name) => `data:image/webp;base64,${readFileSync(resolve(root, `public/ui/${name}.webp`)).toString('base64')}`
+const pageOf = (inner) => `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=block"><style>
+  body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: linear-gradient(#7ccbff, #c4ebff 55%, #fff4dc); position: relative; font-family: "Bagel Fat One"; }
+  h1 { color: #2f6fb8; -webkit-text-stroke: 14px #fff; paint-order: stroke fill; font-size: 74px; font-weight: 400; line-height: 1; left: 44px; top: 34px; margin: 0; position: absolute; }
+  .hill { position: absolute; left: -10%; bottom: -330px; width: 120%; height: 480px; border-radius: 50%; background: #a4dc78; }
+  img { position: absolute; }
+</style>${inner}`
+async function savePreview(kind, species, inner) {
+  await page.setContent(pageOf(inner), { waitUntil: 'load' })
+  await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((image) => image.decode())]))
+  const path = resolve(root, `public/og/${kind}-${species}.jpg`)
+  mkdirSync(dirname(path), { recursive: true })
+  await page.screenshot({ path, type: 'jpeg', quality: 84 })
+}
+const friends = Object.fromEntries(await Promise.all(SPECIES.map(async (species) => [species, await portrait({ species, status: 'excited', cheering: true, size: 640 })])))
+for (const species of SPECIES) {
+  await savePreview('island', species, `<img src="${await page.evaluate(([who, [placed, outfit]]) => window.studio.island(who, placed, outfit), [species, ISLANDS[species]])}" style="inset:0">${logo}`)
+  const friend = (left) => `<div class="hill"></div><img src="${friends[species]}" width="600" style="left:${left}px;top:14px">`
+  await savePreview('invite', species, `${friend(300)}<img src="${picture('heart')}" width="120" style="left:868px;top:96px;rotate:14deg"><img src="${picture('heart')}" width="76" style="left:250px;top:226px;rotate:-14deg">${logo}`)
+  await savePreview('dare', species, `${friend(300)}${[['feed', 150, 150, 130, -12], ['star', 880, 60, 140, 12], ['feed', 960, 280, 120, 14], ['star', 215, 330, 96, -10]].map(([name, left, top, width, turn]) => `<img src="${picture(name)}" width="${width}" style="left:${left}px;top:${top}px;rotate:${turn}deg">`).join('')}${logo}`)
+}
 await browser.close()
 console.log('Sprites ready.')
