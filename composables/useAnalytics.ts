@@ -23,7 +23,7 @@ export type AnalyticsEvents = {
   title_mode_changed: { mode: TitleMode }
   notifications_toggled: { enabled: boolean }
   notification_shown: { status: PetStatus }
-  share_card_created: { result: 'shared' | 'downloaded', source: 'panel' | 'celebration' | 'challenge' }
+  share_card_created: { result: 'shared' | 'downloaded', format: 'video' | 'photo', source: 'panel' | 'celebration' | 'challenge' }
   celebration_shown: { kind: 'level' | 'streak', value: number }
   backup_exported: Record<string, never>
   backup_imported: { ok: boolean }

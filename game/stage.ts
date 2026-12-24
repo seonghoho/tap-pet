@@ -34,6 +34,9 @@ const NIGHT = { top: '#232a63', middle: '#4a4796', bottom: '#8f78c9' }
 // Where the friend stands while catching snacks: in front of the house, under open sky.
 const ROUND_Z = 1.35
 
+// Set while a card is being filmed, so the island gives its share of the graphics card.
+export const stageRest = { on: false }
+
 // What a machine that cannot keep up gives away, one step at a time.
 const LIGHTER = [
   { ratio: 1, rareShadows: false, pause: 0 },
@@ -165,6 +168,10 @@ export class GameStage {
     this.last = performance.now()
     const loop = (now: number) => {
       this.frame = requestAnimationFrame(loop)
+      if (stageRest.on) {
+        this.last = now
+        return
+      }
       const elapsed = (now - this.last) / 1000
       if (elapsed < this.pause) return
       this.last = now

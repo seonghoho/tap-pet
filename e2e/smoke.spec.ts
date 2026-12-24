@@ -208,13 +208,36 @@ test('a full round of the mini game counts, rewards, and offers a dare', async (
   expect(score).toBeGreaterThan(0)
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:snack-catch')!))
   expect(record).toMatchObject({ best: score, rewarded: 1 })
-  // Browsers that cannot share files save the card picture instead.
-  const saved = page.waitForEvent('download', { timeout: 40_000 })
+  // Browsers that cannot share files save the card instead: a film, or a photo on slow machines.
   await page.getByRole('button', { name: '친구에게 도전장 보내기' }).click()
-  expect((await saved).suggestedFilename()).toBe('tab-pet-hamster.png')
+  const card = page.getByRole('dialog', { name: '친구 카드' })
+  const saved = page.waitForEvent('download', { timeout: 60_000 })
+  await card.getByRole('button', { name: '저장하기' }).click({ timeout: 60_000 })
+  expect((await saved).suggestedFilename()).toMatch(/^tab-pet-hamster\.(mp4|webm|png)$/)
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
 
   await page.getByRole('button', { name: '게임 그만하기' }).click()
   await expect(page.locator('.care--feed')).toBeVisible()
+})
+
+test('the friend card can be a photo, and closing it keeps the sheet open', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: '성장', exact: true }).click()
+  await page.getByRole('button', { name: '친구 카드 공유하기' }).click()
+  const card = page.getByRole('dialog', { name: '친구 카드' })
+  const photo = card.getByRole('button', { name: '사진' })
+  const save = card.getByRole('button', { name: '저장하기' })
+  // Machines too slow to film go straight to the photo.
+  await expect(photo.or(save).first()).toBeVisible()
+  await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('.share-sheet__kinds button')][1]?.click())
+  const saved = page.waitForEvent('download', { timeout: 60_000 })
+  await save.click({ timeout: 60_000 })
+  expect((await saved).suggestedFilename()).toBe('tab-pet-hamster.png')
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: '성장' })).toBeVisible()
 })
 
 test('a dare link opens the game with the friend\'s score, once', async ({ page }) => {
