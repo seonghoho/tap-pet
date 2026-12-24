@@ -51,6 +51,7 @@ test('home fits on one screen: nothing scrolls and nothing overlaps', async ({ p
 test('care buttons are one row of thumb-sized targets', async ({ page }) => {
   await seedPet(page)
   await page.goto('/')
+  await expect(page.locator('.care')).toHaveCount(4)
   const row = await boxes(page, '.care')
 
   expect(new Set(row.map((box) => Math.round(box.top))).size).toBe(1)

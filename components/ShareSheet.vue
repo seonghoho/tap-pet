@@ -108,26 +108,32 @@ async function send(): Promise<void> {
   }
 }
 
+// Escape must not also close whatever opened the card, wherever the focus happens to be.
+// The dialog still closes itself: the browser does that without this event.
+function keepKeys(event: KeyboardEvent): void {
+  event.stopPropagation()
+}
+
 onMounted(() => {
+  window.addEventListener('keydown', keepKeys, true)
   dialog.value?.showModal()
   pick(format.value)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', keepKeys, true)
   called.abort()
   for (const media of [photo.value, film.value]) if (media) URL.revokeObjectURL(media.url)
 })
 </script>
 
 <template>
-  <!-- Keys stay in here: Escape must not also close whatever opened the card. -->
   <dialog
     ref="dialog"
     class="share-sheet"
     :aria-label="messages.shareCard.title"
     @close="emit('close')"
     @click.self="emit('close')"
-    @keydown.stop
   >
     <div class="share-sheet__card">
       <button class="sheet__close share-sheet__close" type="button" :aria-label="messages.game.close" @click="emit('close')">
@@ -145,7 +151,7 @@ onBeforeUnmount(() => {
         <button type="button" :aria-pressed="format === 'photo'" @click="pick('photo')">{{ messages.shareCard.photo }}</button>
       </div>
 
-      <button class="button button--main share-sheet__send" type="button" :disabled="!ready || isSending" @click="send">
+      <button class="button button--main share-sheet__send" type="button" :disabled="!ready" @click="send">
         <span v-if="format === 'video' && !film" class="share-sheet__progress" :style="{ scale: `${progress} 1` }" aria-hidden="true" />
         <span class="share-sheet__label">{{ !ready && !notice ? messages.shareCard.making : canSend ? messages.shareCard.send : messages.shareCard.save }}</span>
       </button>

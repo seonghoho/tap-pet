@@ -216,6 +216,8 @@ test('a full round of the mini game counts, rewards, and offers a dare', async (
   expect((await saved).suggestedFilename()).toMatch(/^tab-pet-hamster\.(mp4|webm|png)$/)
   await page.keyboard.press('Escape')
   await expect(card).toHaveCount(0)
+  // Only the card closed, not the game behind it.
+  await expect(result).toBeVisible()
 
   await page.getByRole('button', { name: '게임 그만하기' }).click()
   await expect(page.locator('.care--feed')).toBeVisible()
@@ -235,6 +237,8 @@ test('the friend card can be a photo, and closing it keeps the sheet open', asyn
   const saved = page.waitForEvent('download', { timeout: 60_000 })
   await save.click({ timeout: 60_000 })
   expect((await saved).suggestedFilename()).toBe('tab-pet-hamster.png')
+  // Even when nothing in the card has the focus.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.keyboard.press('Escape')
   await expect(card).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: '성장' })).toBeVisible()
