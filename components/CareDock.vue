@@ -14,6 +14,8 @@ const props = defineProps<{
   limit: PetActionLimitInfo
   recommended: PetAction | null
   canPlayGame: boolean
+  // The very first care: the button to press is lit up.
+  isFirst?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -107,6 +109,7 @@ function formatTime(ms: number): string {
         class="care"
         :class="[`care--${button.action}`, {
           'care--recommended': button.recommended,
+          'care--first': isFirst && button.recommended,
           'care--active': button.active,
           'care--low': button.low,
         }]"
