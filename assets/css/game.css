@@ -120,12 +120,22 @@ button:disabled {
 }
 
 .loading {
-  color: #fff;
+  color: var(--ink);
   display: grid;
   font-family: var(--display);
   font-size: 22px;
+  gap: 12px;
   height: 100%;
+  place-content: center;
   place-items: center;
+}
+
+/* Whoever lives here, set in the page itself before the app arrives (nuxt.config.ts). */
+.loading::before {
+  background: var(--friend) center / contain no-repeat;
+  content: "";
+  height: 220px;
+  width: 220px;
 }
 
 .world,

@@ -42,13 +42,80 @@ export type Sculpture = {
 
 const BLOCK = 4
 
+// Blobs unpacked into plain numbers: this runs hundreds of thousands of times per friend,
+// before the first picture appears, so it must not look anything up twice.
+const FIELDS = 16
+const packed = new WeakMap<readonly Blob[], Float64Array>()
+
+function pack(blobs: readonly Blob[]): Float64Array {
+  let numbers = packed.get(blobs)
+  if (numbers) return numbers
+  numbers = new Float64Array(blobs.length * FIELDS)
+  blobs.forEach((blob, index) => {
+    const [ax, ay, az] = blob.at
+    const r = typeof blob.r === 'number' ? [blob.r, blob.r, blob.r] as const : blob.r
+    const shared = [blob.melt ?? 0.12, blob.carve ? 1 : 0, ax, ay, az]
+    if (blob.to) {
+      const [bx, by, bz] = [blob.to[0] - ax, blob.to[1] - ay, blob.to[2] - az]
+      numbers!.set([1, ...shared, bx, by, bz, bx * bx + by * by + bz * bz, r[0], (blob.r2 ?? r[0]) - r[0]], index * FIELDS)
+    } else if (typeof blob.r === 'number') {
+      numbers!.set([2, ...shared, blob.r], index * FIELDS)
+    } else {
+      const tilt = blob.tilt ?? 0
+      numbers!.set([tilt ? 3 : 0, ...shared, 1 / r[0], 1 / r[1], 1 / r[2], Math.min(...r), Math.cos(tilt), Math.sin(tilt)], index * FIELDS)
+    }
+  })
+  packed.set(blobs, numbers)
+
+  return numbers
+}
+
 export function distanceAt(blobs: readonly Blob[], x: number, y: number, z: number): number {
+  return distanceIn(pack(blobs), x, y, z)
+}
+
+function distanceIn(n: Float64Array, x: number, y: number, z: number): number {
   let distance = Infinity
 
-  for (const blob of blobs) {
-    const next = blobDistance(blob, x, y, z)
-    const melt = blob.melt ?? 0.12
-    if (blob.carve) distance = -smoothMin(-distance, next, melt)
+  for (let i = 0; i < n.length; i += FIELDS) {
+    const kind = n[i]!
+    let dx = x - n[i + 3]!
+    let dy = y - n[i + 4]!
+    let dz = z - n[i + 5]!
+    let next: number
+    if (kind === 1) {
+      const bx = n[i + 6]!
+      const by = n[i + 7]!
+      const bz = n[i + 8]!
+      const t = Math.min(1, Math.max(0, (dx * bx + dy * by + dz * bz) / n[i + 9]!))
+      dx -= bx * t
+      dy -= by * t
+      dz -= bz * t
+      next = Math.sqrt(dx * dx + dy * dy + dz * dz) - (n[i + 10]! + n[i + 11]! * t)
+    } else if (kind === 2) {
+      next = Math.sqrt(dx * dx + dy * dy + dz * dz) - n[i + 6]!
+    } else {
+      if (kind === 3) {
+        const c = n[i + 10]!
+        const s = n[i + 11]!
+        const rotated = dx * c + dy * s
+        dy = dy * c - dx * s
+        dx = rotated
+      }
+      const ix = n[i + 6]!
+      const iy = n[i + 7]!
+      const iz = n[i + 8]!
+      dx *= ix
+      dy *= iy
+      dz *= iz
+      const k0 = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      dx *= ix
+      dy *= iy
+      dz *= iz
+      next = k0 < 1e-6 ? -n[i + 9]! : (k0 * (k0 - 1)) / Math.sqrt(dx * dx + dy * dy + dz * dz)
+    }
+    const melt = n[i + 1]!
+    if (n[i + 2] === 1) distance = -smoothMin(-distance, next, melt)
     else distance = distance === Infinity ? next : smoothMin(distance, next, melt)
   }
 
@@ -69,10 +136,11 @@ export function frontSurface(blobs: readonly Blob[], x: number, y: number): { z:
 
 export function normalAt(blobs: readonly Blob[], x: number, y: number, z: number): Vec3 {
   const e = 0.004
-  const nx = distanceAt(blobs, x + e, y, z) - distanceAt(blobs, x - e, y, z)
-  const ny = distanceAt(blobs, x, y + e, z) - distanceAt(blobs, x, y - e, z)
-  const nz = distanceAt(blobs, x, y, z + e) - distanceAt(blobs, x, y, z - e)
-  const length = Math.hypot(nx, ny, nz) || 1
+  const clay = pack(blobs)
+  const nx = distanceIn(clay, x + e, y, z) - distanceIn(clay, x - e, y, z)
+  const ny = distanceIn(clay, x, y + e, z) - distanceIn(clay, x, y - e, z)
+  const nz = distanceIn(clay, x, y, z + e) - distanceIn(clay, x, y, z - e)
+  const length = length3(nx, ny, nz) || 1
 
   return [nx / length, ny / length, nz / length]
 }
@@ -80,6 +148,7 @@ export function normalAt(blobs: readonly Blob[], x: number, y: number, z: number
 // Naive surface nets: one vertex per cell the surface crosses, quads between neighbours.
 export function sculpt(sculpture: Sculpture): BufferGeometry {
   const { blobs } = sculpture
+  const clay = pack(blobs)
   const cell = sculpture.cell ?? 0.04
   const { min, max } = bounds(blobs, cell)
   const size = [0, 1, 2].map((axis) => {
@@ -94,23 +163,22 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
   // Most of the box is far from the surface; test block centres first and skip those.
   const reach = cell * (BLOCK * 0.5 + 1) * Math.sqrt(3) * 1.6
   const filled = new Uint8Array(field.length)
+  const [bx, by] = [(sx - 1) / BLOCK, (sy - 1) / BLOCK]
+  const crossed = new Uint8Array(bx * by * ((sz - 1) / BLOCK))
   for (let bk = 0; bk < sz - 1; bk += BLOCK) {
     for (let bj = 0; bj < sy - 1; bj += BLOCK) {
       for (let bi = 0; bi < sx - 1; bi += BLOCK) {
         const half = BLOCK / 2
-        const centre = distanceAt(blobs, min[0] + (bi + half) * cell, min[1] + (bj + half) * cell, min[2] + (bk + half) * cell)
-        const near = Math.abs(centre) < reach
+        const centre = distanceIn(clay, min[0] + (bi + half) * cell, min[1] + (bj + half) * cell, min[2] + (bk + half) * cell)
+        if (Math.abs(centre) >= reach) continue
+        crossed[bi / BLOCK + bx * (bj / BLOCK + by * (bk / BLOCK))] = 1
         for (let k = bk; k <= bk + BLOCK; k += 1) {
           for (let j = bj; j <= bj + BLOCK; j += 1) {
             for (let i = bi; i <= bi + BLOCK; i += 1) {
               const index = at(i, j, k)
               if (filled[index]) continue
-              if (near) {
-                field[index] = distanceAt(blobs, min[0] + i * cell, min[1] + j * cell, min[2] + k * cell)
-                filled[index] = 1
-              } else {
-                field[index] = centre
-              }
+              field[index] = distanceIn(clay, min[0] + i * cell, min[1] + j * cell, min[2] + k * cell)
+              filled[index] = 1
             }
           }
         }
@@ -125,7 +193,12 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
 
   for (let k = 0; k < sz - 1; k += 1) {
     for (let j = 0; j < sy - 1; j += 1) {
+      const row = bx * (Math.floor(j / BLOCK) + by * Math.floor(k / BLOCK))
       for (let i = 0; i < sx - 1; i += 1) {
+        if (i % BLOCK === 0 && !crossed[i / BLOCK + row]) {
+          i += BLOCK - 1
+          continue
+        }
         let mask = 0
         for (let c = 0; c < 8; c += 1) {
           const value = field[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]!
@@ -234,21 +307,9 @@ function coverage(paint: Omit<Paint, 'color'>, x: number, y: number, z: number):
   return paint.mirror ? Math.max(one(1), one(-1)) : one(1)
 }
 
-function blobDistance(blob: Blob, x: number, y: number, z: number): number {
-  const [ax, ay, az] = blob.at
-  if (blob.to) {
-    const r1 = typeof blob.r === 'number' ? blob.r : blob.r[0]
-    const r2 = blob.r2 ?? r1
-    const bx = blob.to[0] - ax
-    const by = blob.to[1] - ay
-    const bz = blob.to[2] - az
-    const t = Math.min(1, Math.max(0, ((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz)))
-
-    return Math.hypot(x - ax - bx * t, y - ay - by * t, z - az - bz * t) - (r1 + (r2 - r1) * t)
-  }
-  if (typeof blob.r === 'number') return Math.hypot(x - ax, y - ay, z - az) - blob.r
-
-  return ellipsoid(x - ax, y - ay, z - az, blob.r, blob.tilt ?? 0)
+// Math.hypot guards against overflow that cannot happen here, and is many times slower.
+function length3(x: number, y: number, z: number): number {
+  return Math.sqrt(x * x + y * y + z * z)
 }
 
 function ellipsoid(x: number, y: number, z: number, r: Vec3, tilt: number): number {
@@ -259,9 +320,9 @@ function ellipsoid(x: number, y: number, z: number, r: Vec3, tilt: number): numb
     y = y * c - x * s
     x = rotated
   }
-  const k0 = Math.hypot(x / r[0], y / r[1], z / r[2])
+  const k0 = length3(x / r[0], y / r[1], z / r[2])
   if (k0 < 1e-6) return -Math.min(r[0], r[1], r[2])
-  const k1 = Math.hypot(x / (r[0] * r[0]), y / (r[1] * r[1]), z / (r[2] * r[2]))
+  const k1 = length3(x / (r[0] * r[0]), y / (r[1] * r[1]), z / (r[2] * r[2]))
 
   return (k0 * (k0 - 1)) / k1
 }

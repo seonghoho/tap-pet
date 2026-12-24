@@ -45,6 +45,10 @@ const LIGHTER = [
   { ratio: 0.5, rareShadows: true, pause: 0.08 },
 ]
 
+// On phones, a friend nobody is touching is drawn at half speed: cooler hands, longer battery.
+const REST_AFTER = 6
+const REST_PAUSE = 0.03
+
 export function supportsWebGL(): boolean {
   try {
     const canvas = document.createElement('canvas')
@@ -120,6 +124,7 @@ export class GameStage {
   // Least time between two drawn frames, in seconds.
   private pause = 0
   private thinned = false
+  private touchedAt = 0
   private entrance = 1
   private orbit = 0
   private orbitTarget = 0
@@ -173,9 +178,11 @@ export class GameStage {
         return
       }
       const elapsed = (now - this.last) / 1000
-      if (elapsed < this.pause) return
+      const rests = this.isResting()
+      if (elapsed < Math.max(this.pause, rests ? REST_PAUSE : 0)) return
       this.last = now
-      this.watchSpeed(elapsed)
+      // Chosen slowness says nothing about what the machine can do.
+      if (!rests) this.watchSpeed(elapsed)
       // The first frame's timestamp can predate start(); time must never run backwards.
       this.playRound(Math.min(Math.max(elapsed, 0), 0.25))
       this.tick(Math.min(Math.max(elapsed, 0), 0.05))
@@ -238,6 +245,7 @@ export class GameStage {
   setAction(action: PetAction | null): void {
     if (action === this.action) return
     this.action = action
+    this.touchedAt = this.time
     this.actionTime = 0
     this.drops.next = 0
     if (action) this.pet?.poke(0.7)
@@ -285,6 +293,7 @@ export class GameStage {
 
   // A stroke on the head: a squish, joy, hearts.
   stroke(): void {
+    this.touchedAt = this.time
     this.pettedUntil = this.time + 1.5
     this.pet?.poke(1)
     this.particles.emit('heart', 5, this.above(-0.1), 0.6)
@@ -303,6 +312,7 @@ export class GameStage {
   }
 
   lookAt(clientX: number, clientY: number): void {
+    this.touchedAt = this.time
     const head = this.headOnScreen()
     const rect = this.canvas.getBoundingClientRect()
     this.look.set(
@@ -352,6 +362,7 @@ export class GameStage {
 
   // Sideways drag: spins the friend on the podium, or walks the camera around the island.
   drag(dx: number): void {
+    this.touchedAt = this.time
     if (this.mode === 'adopt') this.spin += dx * 0.011
     else this.orbitTarget = MathUtils.clamp(this.orbitTarget - dx * 0.006, -0.75, 0.75)
   }
@@ -395,6 +406,11 @@ export class GameStage {
     this.drawn += 1
     if (this.drawn % 3 === 0) this.renderer.shadowMap.needsUpdate = true
     this.renderer.render(this.scene, this.camera)
+  }
+
+  private isResting(): boolean {
+    return this.quality === 'medium' && !this.round && !this.action && this.entrance === 1 && this.shotBlend === 1
+      && this.time > this.cheerUntil && this.time - this.touchedAt > REST_AFTER
   }
 
   private playRound(elapsed: number): void {
