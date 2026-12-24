@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { getActiveSeason } from '../utils/petSeason'
 
 type Seed = {
   hoursAway?: number
@@ -6,6 +7,9 @@ type Seed = {
   recharged?: boolean
   level?: number
   exp?: number
+  // Whichever season event is on has greeted already, unless a test says otherwise.
+  seasonSeen?: string
+  season?: { key: string, stamps: number, lastStampOn: string, outfits: string[] }
 }
 
 // Starts the page with a pet that already lives here.
@@ -20,6 +24,7 @@ export async function seedPet(page: Page, seed: Seed = {}): Promise<void> {
 
     localStorage.setItem('tab-pet:locale', 'ko')
     localStorage.setItem('tab-pet:pin-tip-dismissed', '1')
+    if (input.seasonSeen) localStorage.setItem('tab-pet:season-seen', input.seasonSeen)
     localStorage.setItem('tab-pet:state', JSON.stringify({
       version: 4,
       species: 'hamster',
@@ -38,8 +43,9 @@ export async function seedPet(page: Page, seed: Seed = {}): Promise<void> {
       dailyGoal: { dateKey, goalId: 'recommended-care', progress: 0, completedAt: null, claimedAt: null },
       personality: { personality: null, earlyActionCounts: { feed: 1, play: 1, sleep: 0, wash: 0 }, assignedAt: null },
       streak: { current: 1, best: 5, lastCareDateKey: dateKey },
+      season: input.season,
       lastUpdatedAt: then,
       lastPlayedAt: then,
     }))
-  }, seed)
+  }, { seasonSeen: getActiveSeason()?.key, ...seed })
 }

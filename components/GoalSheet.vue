@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PetDailyGoalId, PetDailyGoalRewardFeedback, PetDailyGoalState } from '~/types/pet'
+import type { PetDailyGoalId, PetDailyGoalRewardFeedback, PetDailyGoalState, PetSeason, PetSpecies } from '~/types/pet'
+import type { ActiveSeason } from '~/utils/petSeason'
 import { ALL_GOALS_BONUS, DAILY_GOALS, GOAL_SCORE, isGoalComplete } from '~/utils/petDailyGoal'
 
 const props = defineProps<{
   goal: PetDailyGoalState
   feedback: PetDailyGoalRewardFeedback | null
   streak: { current: number, best: number, caredToday: boolean } | null
+  event: ActiveSeason | null
+  season: PetSeason
+  species: PetSpecies
 }>()
 
 const emit = defineEmits<{
@@ -72,6 +76,8 @@ const week = computed(() => {
     <p>{{ isAllClear ? messages.dailyGoal.tomorrow : bonus }}</p>
     <p v-if="feedbackText" class="card__done" role="status">{{ feedbackText }}</p>
   </section>
+
+  <SeasonCard v-if="event" :event="event" :season="season" :species="species" />
 
   <section class="card" aria-labelledby="streak-title">
     <h3 id="streak-title">{{ streakTitle }}</h3>

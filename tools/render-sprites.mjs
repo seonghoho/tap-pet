@@ -16,7 +16,7 @@ import { build } from 'esbuild'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '..')
 const SPECIES = ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'hamster']
-const OUTFITS = ['party-hat', 'ribbon', 'scarf', 'glasses']
+const OUTFITS = ['party-hat', 'ribbon', 'scarf', 'glasses', 'gat', 'flower-crown', 'straw-hat', 'saekdong', 'pumpkin-hat', 'santa-hat']
 const FACES = { calm: ['happy'], low: ['hungry'], asleep: ['sleepy'], joy: ['excited'] }
 
 const bundle = await build({

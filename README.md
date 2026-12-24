@@ -9,6 +9,8 @@ How it is put together:
   `sculpt.ts` turns them into meshes, `pet.ts` animates them and `stage.ts` runs the scene.
   `snackCatch.ts` holds the mini-game rules and `sound.ts` plays every sound from code.
   `decor.ts` models what coins can buy; prices are in `constants/island.ts`.
+  Season events (dates, stamps and gifts) are in `constants/seasons.ts`; the lunar holidays
+  are a table that needs new years added.
   `moves.ts` gives each friend its own moves, and `petFilm.ts` films them for the moving
   friend card.
 - `components/` and `assets/css/game.css`: the interface on top of the island.

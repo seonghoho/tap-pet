@@ -16,7 +16,7 @@ export const SHOP_PRODUCTS: Record<ShopProductId, ShopProduct> = {
 
 export const SHOP_PRODUCT_IDS = Object.keys(SHOP_PRODUCTS) as ShopProductId[]
 
-export const PET_OUTFITS: PetOutfitId[] = ['party-hat', 'ribbon', 'scarf', 'glasses']
+export const PACK_OUTFITS: readonly PetOutfitId[] = ['party-hat', 'ribbon', 'scarf', 'glasses']
 
 export const PREMIUM_TITLE_IDS: DisguiseTitleId[] = ['roadmap', 'kpi-review', 'sprint-board', 'client-notes']
 

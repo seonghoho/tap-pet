@@ -7,7 +7,8 @@ import {
   STAT_MIN,
 } from '~/constants/pet'
 import { DISGUISE_TITLES } from '~/constants/titles'
-import { PET_OUTFITS } from '~/constants/shop'
+import { SEASON_OUTFITS } from '~/constants/seasons'
+import { PACK_OUTFITS } from '~/constants/shop'
 import { THEME_IDS } from '~/constants/themes'
 import type {
   DisguiseTitleId,
@@ -28,6 +29,7 @@ import { createDailyGoal, normalizeDailyGoalState } from '~/utils/petDailyGoal'
 import { normalizeGrowth } from '~/utils/petGrowth'
 import { createIsland, normalizeIsland } from '~/utils/petIsland'
 import { createPetPersonalityState, normalizePetPersonalityState } from '~/utils/petPersonality'
+import { createPetSeason, normalizePetSeason } from '~/utils/petSeason'
 import { normalizePetStreak } from '~/utils/petStreak'
 
 const PET_SPECIES = ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'hamster'] as const
@@ -47,7 +49,7 @@ export function isDisguiseTitleId(value: unknown): value is DisguiseTitleId {
 }
 
 export function isPetOutfitId(value: unknown): value is PetOutfitId {
-  return PET_OUTFITS.includes(value as PetOutfitId)
+  return [...PACK_OUTFITS, ...SEASON_OUTFITS].includes(value as PetOutfitId)
 }
 
 export function isThemeId(value: unknown): value is ThemeId {
@@ -118,6 +120,7 @@ export function toStoredPetState(state: PetState, version: number): StoredPetSta
     personality: normalizeStoredPersonality(state.personality, state.lastUpdatedAt),
     streak: normalizePetStreak(state.streak),
     island: normalizeIsland(state.island, state.growth.level),
+    season: normalizePetSeason(state.season),
     version,
   }
 }
@@ -157,6 +160,7 @@ function parseStoredPetStateV2(value: Record<string, unknown>, now: number): Pet
     personality: createPetPersonalityState(),
     streak: normalizePetStreak(value.streak),
     island: normalizeIsland(value.island, growth.level),
+    season: normalizePetSeason(value.season),
     lastUpdatedAt,
     lastPlayedAt: normalizeTimestamp(value.lastPlayedAt, now),
   }
@@ -180,6 +184,7 @@ function parseStoredPetStateV1(value: Record<string, unknown>, now: number): Pet
     personality: createPetPersonalityState(),
     streak: normalizePetStreak(value.streak),
     island: createIsland(),
+    season: createPetSeason(),
     lastUpdatedAt,
     lastPlayedAt: normalizeTimestamp(value.lastPlayedAt, lastUpdatedAt),
   }

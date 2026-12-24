@@ -38,7 +38,7 @@ export function addCoins(island: PetIsland, coins: number): PetIsland {
 // Buys an item and puts it on the island. Null when it is unknown, owned or too expensive.
 export function buyDecor(island: PetIsland, id: DecorId): PetIsland | null {
   const decor = getDecor(id)
-  if (!decor || island.owned.includes(id) || island.coins < decor.price) return null
+  if (!decor || decor.event || island.owned.includes(id) || island.coins < decor.price) return null
 
   return {
     coins: island.coins - decor.price,

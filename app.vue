@@ -9,7 +9,9 @@ import { isGoalComplete } from '~/utils/petDailyGoal'
 import { getDecor, getLevelUpCoins } from '~/utils/petIsland'
 import { type PetLevelUnlock, getAvailableLevelUnlocks } from '~/utils/petLevelUnlocks'
 import { pickVoiceLine } from '~/utils/petVoice'
+import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
+import { SEASON_STAMPS } from '~/constants/seasons'
 import { GAME_RECORD_KEY, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
 import { type Challenge, readChallenge, readInviteSpecies, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
 import type { CareNotificationContent } from '~/composables/useCareNotifications'
@@ -53,6 +55,8 @@ const isRoundRunning = ref(false)
 const challenge = ref<Challenge | null>(null)
 const gameRecord = ref(normalizeGameRecord(null))
 let afterGame: Celebration | null = null
+let afterCelebration: Celebration | null = null
+const seenSeason = ref('')
 const { playSound, restoreSound } = useSound()
 const viewport = ref({ width: 1280, height: 800 })
 const voiceSeed = ref(0)
@@ -67,6 +71,7 @@ const celebration = ref<Celebration | null>(null)
 // to N in one go; that is not an extension, so we compare against this baseline.
 let seenStreak: number | null = null
 
+const SEASON_SEEN_KEY = 'tab-pet:season-seen'
 let colorSchemeQuery: MediaQueryList | null = null
 
 onMounted(() => {
@@ -82,6 +87,11 @@ onMounted(() => {
     trackEvent('invite_landed', { species: invitedSpecies.value, has_pet: Boolean(pet.petState.value) })
   }
   restoreSound()
+  try {
+    seenSeason.value = localStorage.getItem(SEASON_SEEN_KEY) ?? ''
+  } catch {
+    // Blocked storage: the greeting simply shows.
+  }
   try {
     gameRecord.value = normalizeGameRecord(JSON.parse(localStorage.getItem(GAME_RECORD_KEY) ?? 'null'))
   } catch {
@@ -115,11 +125,11 @@ onBeforeUnmount(() => {
 
 const currentPet = computed(() => pet.petState.value)
 const effectiveStatus = computed<PetStatus>(() => pet.petStatus.value ?? 'happy')
-// Outfits only show while the outfit pack is owned (e.g. not after site data was cleared).
+// Outfits only show while they are owned (e.g. not after site data was cleared).
 const effectiveSettings = computed<PetSettings>(() => {
   const settings = currentPet.value?.settings ?? pet.activeSettings.value
 
-  return shop.owns('outfit-pack') ? settings : { ...settings, outfit: null }
+  return settings.outfit && !isMine(settings.outfit) ? { ...settings, outfit: null } : settings
 })
 const ownedOutfit = computed(() => effectiveSettings.value.outfit ?? null)
 const resolvedThemeId = computed(() => resolveThemeId(effectiveSettings.value.themeId, prefersDark.value))
@@ -144,7 +154,8 @@ const unlockIds = computed(() => getAvailableLevelUnlocks(currentPet.value?.grow
 const isWide = computed(() => viewport.value.width >= 860)
 const canClaim = computed(() => pet.dailyGoal.value?.goals.some((goal) => isGoalComplete(goal) && goal.claimedAt === null) ?? false)
 const shownDecor = computed(() => {
-  const placed = currentPet.value?.island.placed ?? {}
+  const mood = pet.activeSeason.value?.mood
+  const placed = { ...(mood ? { season: mood } : {}), ...currentPet.value?.island.placed }
   const trying = getDecor(tryDecor.value)
 
   return trying ? { ...placed, [trying.slot]: trying.id } : placed
@@ -261,6 +272,7 @@ watch(
       feedback.gainedExp > 0 ? `${stats.exp} +${feedback.gainedExp}` : '',
       feedback.gainedAffinityExp > 0 ? `${stats.affinity} +${feedback.gainedAffinityExp}` : '',
       feedback.didAffinityLevelUp ? careFeedback.affinityUp : '',
+      feedback.season ? messages.value.season.reward.replace('{count}', String(feedback.season.stamps)).replace('{total}', String(SEASON_STAMPS)) : '',
       nature ? `${personality.revealLabel}: ${personality.personalities[nature].name}` : '',
     ].filter(Boolean)
     world.value?.celebrateCare()
@@ -275,6 +287,21 @@ watch(
 
     const level = pet.petState.value?.growth.level ?? 1
     showCelebration(levelCelebration(level - 1, level, feedback.levelUnlocks ?? []))
+  },
+)
+// A season gift waits behind any other card from the same care.
+watch(
+  () => pet.lastCareFeedback.value,
+  (feedback) => {
+    if (!feedback?.season) return
+    const { stamps, gift } = feedback.season
+    trackEvent('season_stamp', { event: pet.activeSeason.value?.id ?? 'none', stamps })
+    if (!gift) return
+    // Straight on, unless something else is being worn.
+    if (gift.kind === 'outfit' && !ownedOutfit.value) pet.updatePetSettings({ outfit: gift.outfit })
+    const card: Celebration = { kind: 'season', stamps, gift }
+    if (celebration.value || isPlaying.value) afterCelebration = card
+    else showCelebration(card)
   },
 )
 // Goals and the mini game can finish a level too; mid-game the card waits for the end.
@@ -310,7 +337,28 @@ function showCelebration(next: Celebration): void {
   sheet.value = null
   playSound('cheer')
   world.value?.cheer()
-  trackEvent('celebration_shown', { kind: next.kind, value: next.kind === 'level' ? next.level : next.days })
+  trackEvent('celebration_shown', { kind: next.kind, value: next.kind === 'level' ? next.level : next.kind === 'streak' ? next.days : next.stamps })
+}
+
+function closeCelebration(): void {
+  celebration.value = null
+  const next = afterCelebration
+  afterCelebration = null
+  if (next) showCelebration(next)
+}
+
+function openSeason(): void {
+  hideSeasonNotice()
+  openSheet('goal')
+}
+
+function hideSeasonNotice(): void {
+  seenSeason.value = pet.activeSeason.value?.key ?? ''
+  try {
+    localStorage.setItem(SEASON_SEEN_KEY, seenSeason.value)
+  } catch {
+    // It greets again next visit.
+  }
 }
 watch(
   () => pet.returnReport.value,
@@ -454,8 +502,12 @@ function openSheet(id: SheetId | null): void {
   tryDecor.value = null
 }
 
+function isMine(outfit: PetOutfitId): boolean {
+  return canWear(outfit, currentPet.value?.season.outfits ?? [], shop.owns('outfit-pack'))
+}
+
 function handleWear(outfit: PetOutfitId | null): void {
-  if (shop.owns('outfit-pack')) {
+  if (!outfit || isMine(outfit)) {
     tryOn.value = undefined
     pet.updatePetSettings({ outfit })
     trackEvent('outfit_changed', { outfit: outfit ?? 'none' })
@@ -609,6 +661,12 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
             <p>{{ messages.returnReport.elapsed[pet.returnReport.value.bucket] }}</p>
             <strong>{{ messages.returnReport.status[pet.returnReport.value.status].replace('{name}', currentPet.name) }}</strong>
           </section>
+          <SeasonNotice
+            v-else-if="pet.activeSeason.value && seenSeason !== pet.activeSeason.value.key && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
+            :event="pet.activeSeason.value"
+            @open="openSeason"
+            @dismiss="hideSeasonNotice"
+          />
           <PinTip
             v-else-if="currentPet.growth.exp > 0 || currentPet.growth.level > 1"
             :notifies="effectiveSettings.careNotifications === true"
@@ -638,6 +696,9 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
               :goal="pet.dailyGoal.value"
               :feedback="pet.dailyGoalRewardFeedback.value"
               :streak="pet.streakInfo.value"
+              :event="pet.activeSeason.value"
+              :season="currentPet.season"
+              :species="currentPet.species"
               @claim="handleClaimDailyGoal"
             />
             <GrowSheet
@@ -656,8 +717,8 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
                 <button type="button" :aria-pressed="dressing === 'island'" @click="dressing = 'island'">{{ messages.island.tabIsland }}</button>
                 <button type="button" :aria-pressed="dressing === 'outfit'" @click="dressing = 'outfit', tryDecor = null">{{ messages.island.tabOutfit }}</button>
               </div>
-              <DecorShop v-if="dressing === 'island'" :island="currentPet.island" :trying="tryDecor" @try="tryDecor = $event" @buy="handleBuyDecor" @toggle="handleToggleDecor" />
-              <ClosetSheet v-else :species="currentPet.species" :wearing="shownOutfit" @wear="handleWear" />
+              <DecorShop v-if="dressing === 'island'" :island="currentPet.island" :trying="tryDecor" :event="pet.activeSeason.value?.id ?? null" @try="tryDecor = $event" @buy="handleBuyDecor" @toggle="handleToggleDecor" />
+              <ClosetSheet v-else :species="currentPet.species" :wearing="shownOutfit" :earned="currentPet.season.outfits" :offered="pet.activeSeason.value?.outfit ?? null" @wear="handleWear" />
             </template>
             <SettingsSheet
               v-else-if="sheet === 'settings'"
@@ -695,7 +756,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :level="currentPet.growth.level"
           :streak-days="pet.streakInfo.value?.current ?? 0"
           :outfit="ownedOutfit"
-          @close="celebration = null"
+          @close="closeCelebration"
         />
       </main>
     </template>

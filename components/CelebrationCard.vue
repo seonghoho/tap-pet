@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { PetOutfitId, PetSpecies } from '~/types/pet'
+import type { PetOutfitId, PetSeasonGift, PetSpecies } from '~/types/pet'
 
 // A happy moment (level up, streak milestone): the pet cheers on the island while this
 // card says why, with the one button that matters right then: show a friend.
@@ -8,6 +8,7 @@ import type { PetOutfitId, PetSpecies } from '~/types/pet'
 export type Celebration =
   | { kind: 'level', level: number, unlockNames: string[], coins: number }
   | { kind: 'streak', days: number }
+  | { kind: 'season', stamps: number, gift: PetSeasonGift }
 
 const props = defineProps<{
   celebration: Celebration
@@ -39,6 +40,18 @@ const copy = computed(() => {
     }
   }
 
+  if (props.celebration.kind === 'season') {
+    const { season } = messages.value
+    const item = giftName(props.celebration.gift)
+
+    return {
+      title: season.giftTitle,
+      body: season.giftBody.replace('{name}', props.name).replace('{count}', String(props.celebration.stamps)),
+      highlight: item,
+      unlocked: [season.gift.replace('{item}', item)],
+    }
+  }
+
   return {
     title: c.streakTitle.replace('{days}', String(props.celebration.days)),
     body: c.streakBody.replace('{name}', props.name),
@@ -46,6 +59,21 @@ const copy = computed(() => {
     unlocked: [] as string[],
   }
 })
+
+const medal = computed(() => {
+  const { celebration } = props
+  if (celebration.kind !== 'season') return `/ui/${celebration.kind === 'level' ? 'grow' : 'flame'}.webp`
+  if (celebration.gift.kind === 'outfit') return `/pets/dressed/${props.species}-${celebration.gift.outfit}.webp`
+
+  return celebration.gift.kind === 'decor' ? `/ui/decor/${celebration.gift.decor}.webp` : '/ui/coin.webp'
+})
+
+function giftName(gift: PetSeasonGift): string {
+  if (gift.kind === 'decor') return messages.value.island.items[gift.decor]
+  if (gift.kind === 'outfit') return messages.value.shop.outfits[gift.outfit]
+
+  return messages.value.celebration.coins.replace('{coins}', String(gift.coins))
+}
 
 // Confetti pieces: fixed layout so it looks the same every time (and in screenshots).
 const CONFETTI = Array.from({ length: 18 }, (_, i) => ({
@@ -82,7 +110,7 @@ onBeforeUnmount(() => {
           :style="{ left: piece.left, animationDelay: piece.delay, background: piece.color, rotate: piece.rotate }"
         />
       </div>
-      <img class="celebration__medal" :src="`/ui/${celebration.kind === 'level' ? 'grow' : 'flame'}.webp`" alt="">
+      <img class="celebration__medal" :src="medal" alt="">
 
       <h2 id="celebration-title" class="celebration__title">{{ copy.title }}</h2>
       <p class="celebration__body">{{ copy.body }}</p>
