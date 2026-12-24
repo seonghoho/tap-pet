@@ -2,10 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isSuggestedName } from '~/constants/petNames'
 import { useHead } from '#app'
-import type { PetAction, PetOutfitId, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
+import type { DecorId, PetAction, PetDailyGoalId, PetOutfitId, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
 import { getPetFace } from '~/utils/petArt'
 import { getDisguiseTitleValue, getTabPresentation, svgToDataUrl } from '~/utils/tabPresentation'
-import { getAvailableLevelUnlocks } from '~/utils/petLevelUnlocks'
+import { isGoalComplete } from '~/utils/petDailyGoal'
+import { getDecor, getLevelUpCoins } from '~/utils/petIsland'
+import { type PetLevelUnlock, getAvailableLevelUnlocks } from '~/utils/petLevelUnlocks'
 import { pickVoiceLine } from '~/utils/petVoice'
 import { resolveThemeId } from '~/utils/theme'
 import { GAME_RECORD_KEY, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
@@ -38,6 +40,9 @@ const sheet = ref<SheetId | null>(null)
 const browsing = ref<PetSpecies>('cat')
 // An outfit being tried on in the closet; undefined means "wear what is saved".
 const tryOn = ref<PetOutfitId | null | undefined>(undefined)
+// The dress-up sheet has two sides: the island and the wardrobe.
+const dressing = ref<'island' | 'outfit'>('island')
+const tryDecor = ref<DecorId | null>(null)
 const outfitFace = ref<string | null>(null)
 const world = ref<RoundWorld & { stroke: () => void, celebrateCare: () => void } | null>(null)
 const isWorldLive = ref(false)
@@ -134,7 +139,14 @@ const stageSpecies = computed<PetSpecies>(() => currentPet.value?.species ?? bro
 const shownOutfit = computed(() => (tryOn.value === undefined ? ownedOutfit.value : tryOn.value))
 const unlockIds = computed(() => getAvailableLevelUnlocks(currentPet.value?.growth.level ?? 1).map((unlock) => unlock.id))
 const isWide = computed(() => viewport.value.width >= 860)
-const canClaim = computed(() => Boolean(pet.dailyGoal.value?.completedAt && !pet.dailyGoal.value.claimedAt))
+const canClaim = computed(() => pet.dailyGoal.value?.goals.some((goal) => isGoalComplete(goal) && goal.claimedAt === null) ?? false)
+const shownDecor = computed(() => {
+  const placed = currentPet.value?.island.placed ?? {}
+  const trying = getDecor(tryDecor.value)
+
+  return trying ? { ...placed, [trying.slot]: trying.id } : placed
+})
+const isDecorating = computed(() => sheet.value === 'closet' && dressing.value === 'island')
 const canvasLabel = computed(() =>
   currentPet.value
     ? messages.value.game.canvasLabel.replace('{name}', currentPet.value.name).replace('{status}', messages.value.status.labels[effectiveStatus.value])
@@ -156,7 +168,7 @@ const insets = computed(() => {
   }
   if (sheet.value) {
     return isWide.value
-      ? { top: 90, right: 440, bottom: 60, left: 0 }
+      ? { top: 90, right: 440, bottom: isDecorating.value ? 190 : 60, left: 0 }
       : { top: 96, right: 76, bottom: height * 0.57, left: 0 }
   }
 
@@ -262,12 +274,36 @@ watch(
     if (!feedback?.didLevelUp) return
 
     const level = pet.petState.value?.growth.level ?? 1
-    const unlockNames = (feedback.levelUnlocks ?? []).map(
-      (unlock) => messages.value.levelUnlocks.rewards[unlock.id]?.name ?? '',
-    ).filter(Boolean)
-    showCelebration({ kind: 'level', level, unlockNames })
+    showCelebration(levelCelebration(level - 1, level, feedback.levelUnlocks ?? []))
   },
 )
+// Goals and the mini game can finish a level too; mid-game the card waits for the end.
+watch(
+  () => pet.lastLevelUp.value,
+  (levelUp) => {
+    if (!levelUp) return
+    const card = levelCelebration(levelUp.from, levelUp.level, levelUp.unlocks)
+    if (isPlaying.value) afterGame = card
+    else showCelebration(card)
+  },
+)
+// Yesterday's uncollected goals, paid out on the way in.
+watch(
+  () => pet.dailyGoalRewardFeedback.value,
+  (feedback) => {
+    if (feedback?.kind !== 'late') return
+    say(messages.value.dailyGoal.late.replace('{coins}', String(feedback.coins)).replace('{exp}', String(feedback.exp)), 6000)
+  },
+)
+
+function levelCelebration(from: number, level: number, unlocks: readonly PetLevelUnlock[]): Celebration {
+  return {
+    kind: 'level',
+    level,
+    unlockNames: unlocks.map((unlock) => messages.value.levelUnlocks.rewards[unlock.id].name),
+    coins: getLevelUpCoins(from, level),
+  }
+}
 
 function showCelebration(next: Celebration): void {
   celebration.value = next
@@ -324,11 +360,31 @@ function handleRecharge(): void {
   if (pet.actionLimitInfo.value.limit > before) trackEvent('care_recharge_used', {})
 }
 
-function handleClaimDailyGoal(): void {
-  pet.claimDailyGoalReward()
-  if (pet.dailyGoalRewardFeedback.value) {
-    trackEvent('daily_goal_claimed', { streak: pet.streakInfo.value?.current ?? 0 })
-  }
+function handleClaimDailyGoal(id: PetDailyGoalId): void {
+  pet.claimDailyGoalReward(id)
+  const feedback = pet.dailyGoalRewardFeedback.value
+  if (!feedback || feedback.kind === 'late') return
+  playSound('gold')
+  trackEvent('daily_goal_claimed', { streak: pet.streakInfo.value?.current ?? 0, goal: id, all: feedback.kind === 'all' })
+}
+
+function handleBuyDecor(id: DecorId): void {
+  if (!pet.buyIslandDecor(id)) return
+  tryDecor.value = null
+  playSound('cheer')
+  world.value?.cheer()
+  trackEvent('decor_bought', { item: id, coins_left: currentPet.value?.island.coins ?? 0 })
+}
+
+function handleToggleDecor(id: DecorId): void {
+  tryDecor.value = null
+  playSound('tap')
+  pet.toggleIslandDecor(id)
+}
+
+function openIslandShop(): void {
+  dressing.value = 'island'
+  if (sheet.value !== 'closet') openSheet('closet')
 }
 
 function say(line: string, ms: number): void {
@@ -344,6 +400,7 @@ function say(line: string, ms: number): void {
 function handleStroke(): void {
   if (!currentPet.value) return
   playSound('pet')
+  pet.recordPat()
   const lines = messages.value.voice.petted
   say(lines[strokeCount % lines.length] ?? '', 2200)
   if (strokeCount === 0) trackEvent('pet_patted', {})
@@ -361,6 +418,7 @@ function openGame(): void {
   playSound('tap')
   sheet.value = null
   tryOn.value = undefined
+  tryDecor.value = null
   isPlaying.value = true
 }
 
@@ -383,18 +441,17 @@ function settleRound(score: number): RoundOutcome {
   } catch {
     // The record then lasts for this visit only.
   }
-  const levelUp = pet.finishMiniGame(result.exp, result.affinityExp)
-  if (levelUp) {
-    afterGame = { kind: 'level', level: levelUp.level, unlockNames: levelUp.unlocks.map((unlock) => messages.value.levelUnlocks.rewards[unlock.id]?.name ?? '').filter(Boolean) }
-  }
+  const { isBest, exp, affinityExp, coins } = result
+  pet.finishMiniGame(score, { exp, affinityExp, coins })
 
-  return { best: result.record.best, isBest: result.isBest, exp: result.exp, affinityExp: result.affinityExp }
+  return { best: result.record.best, isBest, exp, affinityExp, coins }
 }
 
 function openSheet(id: SheetId | null): void {
   playSound('tap')
   sheet.value = sheet.value === id ? null : id
   tryOn.value = undefined
+  tryDecor.value = null
 }
 
 function handleWear(outfit: PetOutfitId | null): void {
@@ -459,13 +516,16 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         :outfit="currentPet ? shownOutfit : null"
         :name="currentPet?.name"
         :unlocks="unlockIds"
+        :decor="shownDecor"
+        :overview="isDecorating"
         :night="Boolean(currentPet) && resolvedThemeId === 'dark'"
         :insets="insets"
         :label="canvasLabel"
         @pet="handleStroke"
         @live="isWorldLive = true"
+        @unsupported="pet.skipGameGoal()"
       >
-        <template v-if="currentPet && !isHudHidden">
+        <template v-if="currentPet && !isHudHidden && !isDecorating && (isWide || !sheet)">
           <ul v-if="rewards.length" class="pops" role="status">
             <li v-for="reward in rewards" :key="reward">{{ reward }}</li>
           </ul>
@@ -501,6 +561,9 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
             </div>
           </div>
         </header>
+        <button v-show="!isHudHidden" class="purse" type="button" :aria-label="messages.island.purse.replace('{coins}', String(currentPet.island.coins))" @click="openIslandShop">
+          <img src="/ui/coin.webp" alt=""><span aria-hidden="true">{{ currentPet.island.coins }}</span>
+        </button>
 
         <nav v-show="!isHudHidden" class="rail" :aria-label="messages.game.menu">
           <button v-if="isWorldLive" class="rail__item rail__item--game" type="button" @click="openGame">
@@ -567,7 +630,14 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
               :streak-days="pet.streakInfo.value?.current ?? 0"
               :outfit="ownedOutfit"
             />
-            <ClosetSheet v-else-if="sheet === 'closet'" :species="currentPet.species" :wearing="shownOutfit" @wear="handleWear" />
+            <template v-else-if="sheet === 'closet'">
+              <div class="tabs" role="group" :aria-label="messages.game.closet">
+                <button type="button" :aria-pressed="dressing === 'island'" @click="dressing = 'island'">{{ messages.island.tabIsland }}</button>
+                <button type="button" :aria-pressed="dressing === 'outfit'" @click="dressing = 'outfit', tryDecor = null">{{ messages.island.tabOutfit }}</button>
+              </div>
+              <DecorShop v-if="dressing === 'island'" :island="currentPet.island" :trying="tryDecor" @try="tryDecor = $event" @buy="handleBuyDecor" @toggle="handleToggleDecor" />
+              <ClosetSheet v-else :species="currentPet.species" :wearing="shownOutfit" @wear="handleWear" />
+            </template>
             <SettingsSheet
               v-else-if="sheet === 'settings'"
               :name="currentPet.name"

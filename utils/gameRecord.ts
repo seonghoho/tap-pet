@@ -1,3 +1,4 @@
+import { ROUND_COINS_MAX } from '~/constants/island'
 import { getLocalDateKey } from '~/utils/petDailyGoal'
 
 // The player's snack-catching record. Kept apart from the pet, so a new friend does not
@@ -26,6 +27,7 @@ export function recordRound(record: GameRecord, score: number, now = Date.now())
   isBest: boolean
   exp: number
   affinityExp: number
+  coins: number
 } {
   const current = normalizeGameRecord(record, now)
   const isRewarded = score > 0 && current.rewarded < REWARDED_ROUNDS_PER_DAY
@@ -35,6 +37,7 @@ export function recordRound(record: GameRecord, score: number, now = Date.now())
     isBest: score > current.best,
     exp: isRewarded ? Math.min(MAX_ROUND_EXP, Math.max(3, Math.round(score / 30))) : 0,
     affinityExp: isRewarded ? ROUND_AFFINITY_EXP : 0,
+    coins: isRewarded ? Math.min(ROUND_COINS_MAX, Math.max(5, Math.round(score / 12))) : 0,
   }
 }
 

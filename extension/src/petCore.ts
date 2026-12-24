@@ -8,6 +8,7 @@ import { applyCareAction } from '~/utils/petCare'
 import { applyOfflineDecay } from '~/utils/petDecay'
 import { createInitialPetState } from '~/utils/petFactory'
 import { recordPersonalityCareAction } from '~/utils/petPersonality'
+import { addCoins, getLevelUpCoins } from '~/utils/petIsland'
 import { getPetStatus } from '~/utils/petStatus'
 import { recordStreakCare } from '~/utils/petStreak'
 import { parseStoredPetState, toStoredPetState } from '~/utils/petValidation'
@@ -54,6 +55,7 @@ export function careFor(state: PetState, action: PetAction, now: number): CareOu
       actionLimit,
       personality: recordPersonalityCareAction(state.personality, action, now),
       streak: recordStreakCare(state.streak, now),
+      island: addCoins(state.island, getLevelUpCoins(state.growth.level, result.growth.level)),
       lastPlayedAt: action === 'play' ? now : state.lastPlayedAt,
       lastUpdatedAt: now,
     },

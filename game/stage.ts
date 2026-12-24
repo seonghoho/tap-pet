@@ -17,7 +17,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import type { PetAction, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
+import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { Particles, createBall, createPillow, createRainCloud, createSnack, createStar, createStormCloud } from './effects'
 import { furClock, thinFur } from './fur'
 import { PetModel, type Quality } from './pet'
@@ -105,6 +105,8 @@ export class GameStage {
   private outfit: PetOutfitId | null = null
   private unlocks: ReadonlySet<PetLevelUnlockId> = new Set()
   private name = ''
+  private decor: PetIsland['placed'] = {}
+  private isOverview = false
 
   private time = 0
   private last = 0
@@ -188,6 +190,7 @@ export class GameStage {
       this.world.setUnlocks(this.unlocks)
       this.world.setNight(this.night)
       this.world.setSignName(this.name)
+      this.world.setDecor(this.decor)
       this.scene.add(this.world.root)
     }
     if (this.world) this.world.root.visible = mode === 'home'
@@ -254,6 +257,16 @@ export class GameStage {
     }
   }
 
+  setDecor(placed: PetIsland['placed']): void {
+    this.decor = placed
+    this.world?.setDecor(placed)
+  }
+
+  // Steps back to show the whole island, for decorating it.
+  setOverview(isOverview: boolean): void {
+    this.isOverview = isOverview
+  }
+
   setStill(still: boolean): void {
     this.still = still
   }
@@ -296,6 +309,7 @@ export class GameStage {
     this.stopRound()
     this.round = new SnackRound(seed)
     this.onRound = onRound
+    this.world?.setClear(true)
     this.steerX = 0
     this.steerKey = 0
     this.orbitTarget = 0
@@ -304,6 +318,7 @@ export class GameStage {
   stopRound(): void {
     this.round = null
     this.onRound = null
+    this.world?.setClear(false)
     for (const [id] of this.rain) this.clearDrop(id)
     this.nextWalk = this.time + 3
     this.walkTo.set(0, 0.5)
@@ -569,11 +584,12 @@ export class GameStage {
     this.orbit = MathUtils.damp(this.orbit, this.orbitTarget, 6, dt)
     const wanted = this.round
       ? { width: 5.3, height: 5.6 }
-      : this.mode === 'adopt' ? { width: 3.0, height: 3.5 } : { width: 3.7, height: 4.4 }
+      : this.mode === 'adopt' ? { width: 3.0, height: 3.5 }
+      : this.isOverview ? { width: 6.6, height: 7.6 } : { width: 3.7, height: 4.4 }
     const perUnit = 2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2))
     const distanceNow = Math.max((wanted.height * height) / free.height, (wanted.width * height) / free.width) / perUnit
     // Changing shots glides; everything else follows the window at once.
-    const shot = this.round ? 'round' : this.mode
+    const shot = this.round ? 'round' : this.mode === 'home' && this.isOverview ? 'overview' : this.mode
     if (shot !== this.shot) {
       this.shotBlend = this.shot && shot !== 'adopt' && this.shot !== 'adopt' ? 0 : 1
       this.shotFrom = { distance: this.distance, y: this.targetY }
@@ -587,6 +603,8 @@ export class GameStage {
       ? new Vector3(0, 2.35, ROUND_Z)
       : this.mode === 'adopt'
       ? new Vector3(0, 1.12, 0)
+      : this.isOverview
+      ? new Vector3(0, 2.3, 0)
       : new Vector3(this.spot.position.x * 0.35, 1.2, this.spot.position.z * 0.35)
     target.y = MathUtils.lerp(this.shotFrom.y, target.y, glide)
     this.targetY = target.y

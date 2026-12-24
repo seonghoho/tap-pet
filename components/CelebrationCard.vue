@@ -6,7 +6,7 @@ import type { PetOutfitId, PetSpecies } from '~/types/pet'
 // card says why, with the one button that matters right then: show a friend.
 
 export type Celebration =
-  | { kind: 'level', level: number, unlockNames: string[] }
+  | { kind: 'level', level: number, unlockNames: string[], coins: number }
   | { kind: 'streak', days: number }
 
 const props = defineProps<{
@@ -32,7 +32,10 @@ const copy = computed(() => {
       title: c.levelTitle.replace('{level}', String(props.celebration.level)),
       body: c.levelBody.replace('{name}', props.name),
       highlight: c.shareLevel.replace('{level}', String(props.celebration.level)),
-      unlocked: props.celebration.unlockNames.map((item) => c.unlocked.replace('{item}', item)),
+      unlocked: [
+        ...props.celebration.unlockNames.map((item) => c.unlocked.replace('{item}', item)),
+        c.coins.replace('{coins}', String(props.celebration.coins)),
+      ],
     }
   }
 

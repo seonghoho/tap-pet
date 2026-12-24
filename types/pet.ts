@@ -124,20 +124,62 @@ export type PetReturnReport = {
   createdAt: number
 }
 
-export type PetDailyGoalId = 'recommended-care'
+export type PetDailyGoalId =
+  | 'recommended-care'
+  | 'care-four'
+  | 'play-twice'
+  | 'wash-once'
+  | 'pat-five'
+  | 'game-round'
+  | 'game-twice'
+  | 'game-score'
 
-export type PetDailyGoalState = {
-  dateKey: string
-  goalId: PetDailyGoalId
+export type PetDailyGoal = {
+  id: PetDailyGoalId
   progress: number
-  completedAt: number | null
   claimedAt: number | null
 }
 
-export type PetDailyGoalRewardFeedback = {
-  gainedExp: number
-  gainedAffinityExp: number
+export type PetDailyGoalState = {
+  dateKey: string
+  goals: PetDailyGoal[]
+}
+
+export type PetDailyGoalReward = {
+  coins: number
+  exp: number
+  affinityExp: number
+}
+
+// `late` marks yesterday's rewards, paid out automatically on the next visit.
+export type PetDailyGoalRewardFeedback = PetDailyGoalReward & {
+  kind: 'goal' | 'all' | 'late'
   createdAt: number
+}
+
+export type DecorSlot = 'garden' | 'yard' | 'roof' | 'season' | 'sky'
+
+export type DecorId =
+  | 'garden-picnic'
+  | 'garden-pond'
+  | 'garden-campfire'
+  | 'yard-pinwheel'
+  | 'yard-snowman'
+  | 'yard-tent'
+  | 'roof-mint'
+  | 'roof-lavender'
+  | 'roof-honey'
+  | 'season-blossom'
+  | 'season-autumn'
+  | 'season-snow'
+  | 'sky-balloon'
+  | 'sky-rainbow'
+  | 'sky-whale'
+
+export type PetIsland = {
+  coins: number
+  owned: readonly DecorId[]
+  placed: Partial<Record<DecorSlot, DecorId>>
 }
 
 export type PetLevelUnlockId =
@@ -147,6 +189,10 @@ export type PetLevelUnlockId =
   | 'room-lamp'
   | 'room-plant'
   | 'room-lights'
+  | 'room-mailbox'
+  | 'room-butterflies'
+  | 'room-topper'
+  | 'room-fireflies'
 
 export type PetLevelUnlockCategory = 'room' | 'favicon' | 'habitat'
 
@@ -166,6 +212,7 @@ export type PetState = {
   dailyGoal: PetDailyGoalState
   personality: PetPersonalityState
   streak: PetStreak
+  island: PetIsland
   lastUpdatedAt: number
   lastPlayedAt: number
 }

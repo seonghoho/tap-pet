@@ -8,10 +8,13 @@ import {
   ACTION_REACTION_HOLD_MS,
   DEFAULT_SETTINGS, PET_STORAGE_KEY } from '~/constants/pet'
 import type {
+  DecorId,
   DisguiseTitleId,
   PetAction,
   PetActionLimitRewardFeedback,
   PetCareFeedback,
+  PetDailyGoalId,
+  PetDailyGoalReward,
   PetDailyGoalRewardFeedback,
   PetReturnReport,
   PetSettings,
@@ -37,11 +40,14 @@ import type { Entitlement } from '~/utils/entitlements'
 import { accumulateLiveDecay, applyOfflineDecay } from '~/utils/petDecay'
 import { createInitialPetState } from '~/utils/petFactory'
 import {
-  claimDailyGoalReward as claimDailyGoalRewardResult,
+  claimDailyGoalReward as claimGoal,
+  getUnclaimedReward,
   progressDailyGoal,
+  replaceGameGoal,
   resolveDailyGoalForToday,
 } from '~/utils/petDailyGoal'
 import { addAffinityExp, addLevelExp, getAffinityLevel, getAffinityProgress, getLevelProgress } from '~/utils/petGrowth'
+import { addCoins, buyDecor, getLevelUpCoins, toggleDecor } from '~/utils/petIsland'
 import { type PetLevelUnlock, getLevelUnlocksForTransition } from '~/utils/petLevelUnlocks'
 import {
   getPetPersonalityBonus,
@@ -96,6 +102,8 @@ export function usePetStore(options: PetStoreOptions = {}) {
     'tab-pet:daily-goal-reward-feedback',
     () => null,
   )
+  // Levels gained outside of care (goals, mini game); care reports its own.
+  const lastLevelUp = useState<{ from: number, level: number, unlocks: PetLevelUnlock[] } | null>('tab-pet:last-level-up', () => null)
   const actionLimitRewardFeedbackState = useState<PetActionLimitRewardFeedback | null>(
     'tab-pet:action-limit-reward-feedback',
     () => null,
@@ -107,7 +115,10 @@ export function usePetStore(options: PetStoreOptions = {}) {
   const unreadableSave = useState<boolean>('tab-pet:unreadable-save', () => false)
   const lastDecayAt = useState<number | null>('tab-pet:last-decay-at', () => null)
 
-  usePetClock(now, () => applyLiveDecay())
+  usePetClock(now, () => {
+    settleGoalDay()
+    applyLiveDecay()
+  })
 
   const activeSettings = computed(() => petState.value?.settings ?? draftSettings.value)
   const draftDisguiseTitleId = computed(() => activeSettings.value.disguiseTitleId)
@@ -204,6 +215,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
       returnReport.value = null
     }
     startLiveDecay(restoredAt, restored.decayCarry)
+    settleGoalDay()
     unreadableSave.value = restored.unreadable
     hasRestored.value = true
     if (typeof window.addEventListener === 'function') {
@@ -237,6 +249,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
   function performAction(action: PetAction): void {
     if (!petState.value || isActionCoolingDown(action)) return
 
+    settleGoalDay()
     const startedAt = Date.now()
     const consumedLimit = consumeActionLimitUse(petState.value.actionLimit, startedAt)
     if (!consumedLimit) return
@@ -298,12 +311,11 @@ export function usePetStore(options: PetStoreOptions = {}) {
         rewardBonus: personalityBonus,
       })
       const nextAffinityLevel = getAffinityLevel(result.growth.affinityExp)
-      const resolvedDailyGoal = countsForDailyGoal
-        ? progressDailyGoal(previousState.dailyGoal, {
-            goalId: 'recommended-care',
-            now: resolvedAt,
-          })
-        : resolveDailyGoalForToday(previousState.dailyGoal, resolvedAt)
+      const resolvedDailyGoal = progressDailyGoal(
+        previousState.dailyGoal,
+        { type: 'care', action, recommended: countsForDailyGoal },
+        resolvedAt,
+      )
 
       commitState({
         ...previousState,
@@ -312,6 +324,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
         dailyGoal: resolvedDailyGoal,
         personality: nextPersonality,
         streak: recordStreakCare(previousState.streak, resolvedAt),
+        island: addCoins(previousState.island, getLevelUpCoins(previousState.growth.level, result.growth.level)),
         lastPlayedAt: action === 'play' ? resolvedAt : previousState.lastPlayedAt,
       })
       if (latestActionRunId.value === actionRunId) {
@@ -409,43 +422,86 @@ export function usePetStore(options: PetStoreOptions = {}) {
     }
   }
 
-  function claimDailyGoalReward(): void {
+  // Collects one finished goal; the last one of the day also pays the all-done bonus.
+  function claimDailyGoalReward(id: PetDailyGoalId): void {
+    settleGoalDay()
     if (!petState.value) return
 
-    const claimedAt = Date.now()
-    const currentDailyGoal = resolveDailyGoalForToday(petState.value.dailyGoal, claimedAt)
-    const result = claimDailyGoalRewardResult({
-      goal: currentDailyGoal,
-      growth: petState.value.growth,
-      now: claimedAt,
-    })
-    if (!result) {
-      if (currentDailyGoal !== petState.value.dailyGoal) {
-        commitState({
-          ...petState.value,
-          dailyGoal: currentDailyGoal,
-        })
-      }
-      return
+    const claimed = claimGoal(petState.value.dailyGoal, id)
+    if (!claimed) return
+
+    commitState(applyReward({ ...petState.value, dailyGoal: claimed.state }, claimed.reward))
+    dailyGoalRewardFeedbackState.value = {
+      ...claimed.reward,
+      kind: claimed.isAllClear ? 'all' : 'goal',
+      createdAt: Date.now(),
+    }
+  }
+
+  // A new day deals new goals. Rewards left uncollected yesterday are paid out, not lost.
+  function settleGoalDay(): void {
+    if (!petState.value) return
+
+    const at = Date.now()
+    const dailyGoal = resolveDailyGoalForToday(petState.value.dailyGoal, at)
+    if (dailyGoal === petState.value.dailyGoal) return
+
+    const reward = getUnclaimedReward(petState.value.dailyGoal)
+    commitState(reward ? applyReward({ ...petState.value, dailyGoal }, reward) : { ...petState.value, dailyGoal })
+    if (reward) dailyGoalRewardFeedbackState.value = { ...reward, kind: 'late', createdAt: at }
+  }
+
+  function applyReward(state: PetState, reward: PetDailyGoalReward): PetState {
+    const before = state.growth.level
+    const growth = addAffinityExp(addLevelExp(state.growth, reward.exp), reward.affinityExp)
+    if (growth.level > before) {
+      lastLevelUp.value = { from: before, level: growth.level, unlocks: getLevelUnlocksForTransition(before, growth.level) }
     }
 
-    commitState({
-      ...petState.value,
-      growth: result.growth,
-      dailyGoal: result.goal,
-    })
-    dailyGoalRewardFeedbackState.value = result.feedback
+    return {
+      ...state,
+      growth,
+      island: addCoins(state.island, reward.coins + getLevelUpCoins(before, growth.level)),
+    }
+  }
+
+  function recordPat(): void {
+    settleGoalDay()
+    if (!petState.value) return
+
+    const dailyGoal = progressDailyGoal(petState.value.dailyGoal, { type: 'pat' })
+    if (dailyGoal !== petState.value.dailyGoal) commitState({ ...petState.value, dailyGoal })
+  }
+
+  function skipGameGoal(): void {
+    if (!petState.value) return
+
+    const dailyGoal = replaceGameGoal(petState.value.dailyGoal)
+    if (dailyGoal !== petState.value.dailyGoal) commitState({ ...petState.value, dailyGoal })
   }
 
   // A mini-game round: it cures boredom, and the first rounds of a day help the pet grow.
-  function finishMiniGame(exp: number, affinityExp: number): { level: number, unlocks: PetLevelUnlock[] } | null {
-    if (!petState.value) return null
+  function finishMiniGame(score: number, reward: PetDailyGoalReward): void {
+    settleGoalDay()
+    if (!petState.value) return
 
-    const before = petState.value.growth.level
-    const growth = addAffinityExp(addLevelExp(petState.value.growth, exp), affinityExp)
-    commitState({ ...petState.value, growth, lastPlayedAt: Date.now() })
+    commitState(applyReward({
+      ...petState.value,
+      dailyGoal: progressDailyGoal(petState.value.dailyGoal, { type: 'round', score }),
+      lastPlayedAt: Date.now(),
+    }, reward))
+  }
 
-    return growth.level > before ? { level: growth.level, unlocks: getLevelUnlocksForTransition(before, growth.level) } : null
+  function buyIslandDecor(id: DecorId): boolean {
+    const island = petState.value && buyDecor(petState.value.island, id)
+    if (!petState.value || !island) return false
+    commitState({ ...petState.value, island })
+
+    return true
+  }
+
+  function toggleIslandDecor(id: DecorId): void {
+    if (petState.value) commitState({ ...petState.value, island: toggleDecor(petState.value.island, id) })
   }
 
   function exportPetBackup(entitlements: readonly Entitlement[] = []): string | null {
@@ -495,6 +551,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     returnReport.value = null
     dailyGoalRewardFeedbackState.value = null
     actionLimitRewardFeedbackState.value = null
+    lastLevelUp.value = null
     sidePanelMode.value = 'status'
     lastDecayAt.value = null
     decayCarry.value = { ...EMPTY_DECAY_CARRY }
@@ -602,6 +659,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     lastCareFeedback: readonly(lastCareFeedback),
     returnReport: readonly(returnReport),
     dailyGoalRewardFeedback: readonly(dailyGoalRewardFeedbackState),
+    lastLevelUp: readonly(lastLevelUp),
     actionLimitRewardFeedback,
     sidePanelMode: readonly(sidePanelMode),
     storageError: storage.storageError,
@@ -619,6 +677,10 @@ export function usePetStore(options: PetStoreOptions = {}) {
     grantRewardedAdActions,
     claimDailyGoalReward,
     finishMiniGame,
+    recordPat,
+    skipGameGoal,
+    buyIslandDecor,
+    toggleIslandDecor,
     exportPetBackup,
     importPetBackup,
     resetPet,

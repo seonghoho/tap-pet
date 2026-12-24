@@ -41,7 +41,8 @@
 | `care_performed` | `action`, `recommended`, `level` | 돌봄 횟수가 실제로 차감된 돌봄 |
 | `care_limit_reached` | `level` | 돌봄 직후 남은 횟수가 0이 됨 |
 | `care_recharge_used` | – | 하루 한 번 충전을 실제로 사용 |
-| `daily_goal_claimed` | `streak` | 오늘의 목표 보상 수령 |
+| `daily_goal_claimed` | `streak`, `goal`, `all` (셋을 다 받았는지) | 오늘의 목표 하나의 보상 수령 |
+| `decor_bought` | `item`, `coins_left` | 코인으로 섬 물건을 삼 |
 | `streak_extended` | `days` | 연속 돌봄 일수가 2일 이상으로 늘어남 |
 | `return_visit` | `bucket`, `status` | 30분 이상 비운 뒤 복귀해 복귀 리포트가 뜸 |
 | `title_mode_changed` | `mode` | 탭 제목 모드 변경 (온보딩/설정) |

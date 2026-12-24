@@ -1747,3 +1747,181 @@ textarea:focus {
     translate: 0 -50%;
   }
 }
+
+/* Coins, goals and island decorating ---------------------------------------- */
+
+.purse {
+  align-items: center;
+  background: var(--paper);
+  border-radius: 99px;
+  box-shadow: var(--lift);
+  display: flex;
+  font-family: var(--display);
+  font-size: 17px;
+  gap: 5px;
+  height: 44px;
+  left: 14px;
+  padding: 0 15px 0 7px;
+  position: absolute;
+  top: calc(94px + env(safe-area-inset-top));
+}
+
+.purse img {
+  height: 32px;
+  width: 32px;
+}
+
+.goals {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+.goal {
+  align-items: center;
+  background: var(--paper-deep);
+  border-radius: 20px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr auto;
+  padding: 12px 12px 10px 16px;
+}
+
+.goal__text {
+  min-width: 0;
+}
+
+.goal .progress__track {
+  background: var(--paper);
+  height: 10px;
+  margin: 5px 0 3px;
+}
+
+.goal small {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.goal__side {
+  align-items: center;
+  display: flex;
+  font-family: var(--display);
+  font-size: 17px;
+  gap: 5px;
+  justify-content: center;
+}
+
+.card .goal__side.button {
+  width: auto;
+}
+
+.goal__side img,
+.offer__buy img {
+  height: 26px;
+  width: 26px;
+}
+
+.goal__side--done {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.goal--claimed .goal__text {
+  opacity: 0.65;
+}
+
+.tabs {
+  background: var(--paper-deep);
+  border-radius: 18px;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 4px;
+}
+
+.tabs button {
+  border-radius: 14px;
+  font-family: var(--display);
+  font-size: 16px;
+  min-height: 44px;
+}
+
+.tabs button[aria-pressed="true"] {
+  background: var(--paper);
+  box-shadow: 0 2px 6px rgb(60 30 70 / 0.14);
+}
+
+.decor {
+  display: grid;
+  gap: 6px;
+}
+
+.decor h3 {
+  font-size: 16px;
+}
+
+.decor__row {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.decor__row .closet__item {
+  line-height: 1.3;
+  word-break: keep-all;
+}
+
+.decor__row small {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.decor__row [aria-pressed="true"] small {
+  color: inherit;
+}
+
+.decor__row .photo {
+  width: min(86px, 100%);
+}
+
+.price {
+  align-items: center;
+  display: flex;
+  gap: 3px;
+}
+
+.price img {
+  height: 18px;
+  width: 18px;
+}
+
+.offer {
+  align-items: center;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  font-weight: 700;
+  gap: 8px;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 8px 10px 8px 16px;
+  box-shadow: 0 0 0 10px var(--paper);
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+}
+
+.offer__buy {
+  align-items: center;
+  display: flex;
+  gap: 5px;
+}
+
+@media (min-width: 860px) {
+  .purse {
+    left: 24px;
+    top: 118px;
+  }
+}

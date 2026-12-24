@@ -1,19 +1,22 @@
 import type { Ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  DAILY_GOAL_REWARD_AFFINITY_EXP,
-  DAILY_GOAL_REWARD_EXP,
-  PET_STORAGE_VERSION,
-} from '~/constants/pet'
+import { LEVEL_UP_COINS } from '~/constants/island'
+import { PET_STORAGE_VERSION } from '~/constants/pet'
 import { usePetStore } from '~/composables/usePetStore'
-import type { PetState } from '~/types/pet'
+import type { PetDailyGoalState, PetState } from '~/types/pet'
 import { createInitialPetState } from '~/utils/petFactory'
 import {
+  ALL_GOALS_BONUS,
+  DAILY_GOALS,
+  GOAL_EXP,
+  GOAL_SCORE,
+  type GoalEvent,
   claimDailyGoalReward,
   createDailyGoal,
+  getGoalIdsForDate,
   getLocalDateKey,
   progressDailyGoal,
-  resolveDailyGoalForToday,
+  replaceGameGoal,
 } from '~/utils/petDailyGoal'
 import { parseStoredPetState, toStoredPetState } from '~/utils/petValidation'
 
@@ -33,80 +36,65 @@ vi.mock('#app', async () => {
   }
 })
 
+const DAY = 86_400_000
+const noon = (date: string) => new Date(`${date}T12:00:00`).getTime()
+
+function finish(state: PetDailyGoalState): PetDailyGoalState {
+  return { ...state, goals: state.goals.map((goal) => ({ ...goal, progress: DAILY_GOALS[goal.id].required })) }
+}
+
 describe('pet daily goal model', () => {
-  it('creates a recommended-care daily goal for the local day', () => {
-    const now = new Date('2026-05-10T09:00:00+09:00').getTime()
-
-    expect(createDailyGoal(now)).toEqual({
-      dateKey: getLocalDateKey(now),
-      goalId: 'recommended-care',
-      progress: 0,
-      completedAt: null,
-      claimedAt: null,
-    })
-  })
-
-  it('resets stale goal state on a new local date', () => {
-    const today = new Date('2026-05-10T09:00:00+09:00').getTime()
-    const yesterday = new Date('2026-05-09T09:00:00+09:00').getTime()
-
-    expect(resolveDailyGoalForToday(createDailyGoal(yesterday), today)).toEqual(createDailyGoal(today))
-  })
-
-  it('completes the goal only when the recommended care goal advances', () => {
-    const now = 1000
-    const goal = createDailyGoal(now)
-
-    expect(progressDailyGoal(goal, { goalId: 'recommended-care', now })).toEqual({
-      ...goal,
-      progress: 1,
-      completedAt: now,
-    })
-  })
-
-  it('claims the daily reward once', () => {
-    const completedGoal = progressDailyGoal(createDailyGoal(1000), {
-      goalId: 'recommended-care',
-      now: 2000,
-    })
-    const result = claimDailyGoalReward({
-      goal: completedGoal,
-      growth: {
-        level: 1,
-        exp: 0,
-        affinityExp: 0,
-      },
-      now: 3000,
-    })
-
-    expect(result).toEqual({
-      goal: {
-        ...completedGoal,
-        claimedAt: 3000,
-      },
-      growth: {
-        level: 1,
-        exp: DAILY_GOAL_REWARD_EXP,
-        affinityExp: DAILY_GOAL_REWARD_AFFINITY_EXP,
-      },
-      feedback: {
-        gainedExp: DAILY_GOAL_REWARD_EXP,
-        gainedAffinityExp: DAILY_GOAL_REWARD_AFFINITY_EXP,
-        createdAt: 3000,
-      },
-    })
-    expect(result).not.toBeNull()
-    if (result === null) {
-      throw new Error('Expected daily goal reward claim result')
+  it('deals three different goals a day, the same ones all day long', () => {
+    for (let day = 0; day < 24; day += 1) {
+      const now = noon('2026-05-10') + day * DAY
+      const { goals } = createDailyGoal(now)
+      expect(goals[0]!.id).toBe('recommended-care')
+      expect(new Set(goals.map((goal) => goal.id)).size).toBe(3)
+      expect(createDailyGoal(now + 3 * 3_600_000).goals).toEqual(goals)
     }
+    expect(getGoalIdsForDate('2026-05-10')).not.toEqual(getGoalIdsForDate('2026-05-11'))
+  })
 
-    expect(
-      claimDailyGoalReward({
-        goal: result.goal,
-        growth: result.growth,
-        now: 4000,
-      }),
-    ).toBeNull()
+  it('counts only what a goal asks for, and stops when it is done', () => {
+    const now = noon('2026-05-10')
+    const state: PetDailyGoalState = {
+      dateKey: getLocalDateKey(now),
+      goals: (['recommended-care', 'play-twice', 'game-score'] as const).map((id) => ({ id, progress: 0, claimedAt: null })),
+    }
+    const progress = (event: GoalEvent, from = state) => progressDailyGoal(from, event, now).goals.map((goal) => goal.progress)
+
+    expect(progress({ type: 'care', action: 'feed', recommended: true })).toEqual([1, 0, 0])
+    expect(progress({ type: 'care', action: 'play', recommended: false })).toEqual([0, 1, 0])
+    expect(progress({ type: 'round', score: GOAL_SCORE - 1 })).toEqual([0, 0, 0])
+    expect(progress({ type: 'round', score: GOAL_SCORE })).toEqual([0, 0, 1])
+    expect(progressDailyGoal(state, { type: 'pat' }, now)).toBe(state)
+    const done = finish(state)
+    expect(progressDailyGoal(done, { type: 'care', action: 'play', recommended: true }, now)).toBe(done)
+  })
+
+  it('pays each finished goal once, and a bonus with the last one', () => {
+    let state = finish(createDailyGoal(1000))
+    const [first, second, third] = state.goals.map((goal) => goal.id)
+    expect(claimDailyGoalReward(createDailyGoal(1000), first!)).toBeNull()
+
+    const paid = []
+    for (const id of [second!, first!, third!]) {
+      const claimed = claimDailyGoalReward(state, id, 2000)!
+      paid.push(claimed.reward.coins - DAILY_GOALS[id].coins)
+      state = claimed.state
+      expect(claimDailyGoalReward(state, id)).toBeNull()
+    }
+    expect(paid).toEqual([0, 0, ALL_GOALS_BONUS.coins])
+  })
+
+  it('swaps an open game goal for petting when there is no 3D', () => {
+    const state: PetDailyGoalState = {
+      dateKey: 'x',
+      goals: (['recommended-care', 'wash-once', 'game-round'] as const).map((id) => ({ id, progress: 0, claimedAt: null })),
+    }
+    expect(replaceGameGoal(state).goals[2]!.id).toBe('pat-five')
+    const done = finish(state)
+    expect(replaceGameGoal(done)).toBe(done)
   })
 })
 
@@ -132,96 +120,55 @@ describe('pet daily goal store behavior', () => {
     }))
   })
 
-  it('completes and claims the daily goal after recommended care resolves', () => {
-    const callbacks: Array<() => void> = []
-    const store = usePetStore({
-      scheduleAction: (callback) => {
-        callbacks.push(callback)
-      },
-    })
-
-    store.initializePet('cat')
-    expect(store.petState.value?.dailyGoal.completedAt).toBeNull()
-
+  function careOnce(store: ReturnType<typeof usePetStore>, callbacks: Array<() => void>): void {
     store.performAction(store.recommendedCareAction.value!.action)
-    callbacks[0]?.()
+    callbacks.shift()?.()
+  }
 
-    expect(store.petState.value?.dailyGoal.completedAt).toBe(1000)
+  function openStore() {
+    const callbacks: Array<() => void> = []
+    const store = usePetStore({ scheduleAction: (callback) => { callbacks.push(callback) } })
+    store.initializePet('cat')
 
-    store.claimDailyGoalReward()
+    return { store, callbacks }
+  }
 
-    expect(store.petState.value?.dailyGoal.claimedAt).toBe(1000)
-    expect(store.dailyGoalRewardFeedback.value).toMatchObject({
-      gainedExp: DAILY_GOAL_REWARD_EXP,
-      gainedAffinityExp: DAILY_GOAL_REWARD_AFFINITY_EXP,
-    })
-    expect(savedStates.at(-1)?.growth.exp).toBeGreaterThan(0)
+  it('finishes the care goal and pays coins and growth once', () => {
+    const { store, callbacks } = openStore()
+    careOnce(store, callbacks)
+    const before = store.petState.value!
+    store.claimDailyGoalReward('recommended-care')
+    store.claimDailyGoalReward('recommended-care')
+
+    const { coins } = DAILY_GOALS['recommended-care']
+    expect(store.petState.value!.island.coins).toBe(before.island.coins + coins)
+    expect(store.petState.value!.growth.exp).toBe(before.growth.exp + GOAL_EXP)
+    expect(store.dailyGoalRewardFeedback.value).toMatchObject({ kind: 'goal', coins, exp: GOAL_EXP })
   })
 
-  it('exposes a fresh incomplete daily goal after the local day rolls over', () => {
-    const dayOne = new Date('2026-05-10T09:00:00+09:00').getTime()
-    const dayTwo = new Date('2026-05-11T09:00:00+09:00').getTime()
+  it('pays yesterday\'s uncollected goal when the new day starts', () => {
+    const dayOne = noon('2026-05-10')
     vi.setSystemTime(dayOne)
+    const { store, callbacks } = openStore()
+    careOnce(store, callbacks)
+    expect(store.petState.value!.island.coins).toBe(0)
 
-    const callbacks: Array<() => void> = []
-    const store = usePetStore({
-      scheduleAction: (callback) => {
-        callbacks.push(callback)
-      },
-    })
+    vi.setSystemTime(dayOne + DAY)
+    store.recordPat()
 
-    store.initializePet('cat')
-    store.performAction(store.recommendedCareAction.value!.action)
-    callbacks[0]?.()
-    store.claimDailyGoalReward()
-
-    expect(store.petState.value?.dailyGoal).toEqual({
-      ...createDailyGoal(dayOne),
-      progress: 1,
-      completedAt: dayOne,
-      claimedAt: dayOne,
-    })
-
-    vi.setSystemTime(dayTwo)
-    ;(nuxtState.get('tab-pet:now') as Ref<number>).value = dayTwo
-
-    expect(store.dailyGoal.value).toEqual(createDailyGoal(dayTwo))
+    expect(store.petState.value!.island.coins).toBe(DAILY_GOALS['recommended-care'].coins)
+    expect(store.dailyGoalRewardFeedback.value?.kind).toBe('late')
+    expect(store.petState.value!.dailyGoal.dateKey).toBe(getLocalDateKey(dayOne + DAY))
+    expect(store.petState.value!.dailyGoal.goals[0]!.progress).toBe(0)
   })
 
-  it('still pays out a goal finished yesterday but claimed after midnight', () => {
-    const dayOne = new Date('2026-05-10T09:00:00+09:00').getTime()
-    const dayTwo = new Date('2026-05-11T09:00:00+09:00').getTime()
-    vi.setSystemTime(dayOne)
+  it('pays for levels gained in the mini game and says so', () => {
+    const { store } = openStore()
+    store.finishMiniGame(300, { coins: 20, exp: 100, affinityExp: 0 })
 
-    const callbacks: Array<() => void> = []
-    const store = usePetStore({
-      scheduleAction: (callback) => {
-        callbacks.push(callback)
-      },
-    })
-
-    store.initializePet('cat')
-    store.performAction(store.recommendedCareAction.value!.action)
-    callbacks[0]?.()
-
-    expect(store.petState.value?.dailyGoal).toEqual({
-      ...createDailyGoal(dayOne),
-      progress: 1,
-      completedAt: dayOne,
-      claimedAt: null,
-    })
-
-    vi.setSystemTime(dayTwo)
-    ;(nuxtState.get('tab-pet:now') as Ref<number>).value = dayTwo
-
-    const levelExpBefore = store.petState.value!.growth.affinityExp
-    store.claimDailyGoalReward()
-
-    // The reward from yesterday's finished goal is not lost at midnight…
-    expect(store.petState.value?.dailyGoal.claimedAt).toBe(dayTwo)
-    expect(store.petState.value!.growth.affinityExp).toBeGreaterThan(levelExpBefore)
-    // …and once claimed, today's fresh goal takes over.
-    expect(store.dailyGoal.value).toEqual(createDailyGoal(dayTwo))
+    expect(store.petState.value!.growth.level).toBe(2)
+    expect(store.petState.value!.island.coins).toBe(20 + LEVEL_UP_COINS)
+    expect(store.lastLevelUp.value).toMatchObject({ from: 1, level: 2 })
   })
 
   it('clears the return report when care starts', () => {
@@ -279,5 +226,17 @@ describe('pet daily goal storage migration', () => {
     const parsed = parseStoredPetState(storedV2, 2000)
 
     expect(parsed?.dailyGoal).toEqual(createDailyGoal(2000))
+  })
+
+  it('keeps what was done today when a save still has the old single goal', () => {
+    const now = noon('2026-05-10')
+    const legacy = {
+      ...toStoredPetState(createInitialPetState('cat', now), PET_STORAGE_VERSION),
+      dailyGoal: { dateKey: getLocalDateKey(now), goalId: 'recommended-care', progress: 1, completedAt: now, claimedAt: now },
+    }
+    const goals = parseStoredPetState(legacy, now)!.dailyGoal.goals
+
+    expect(goals).toHaveLength(3)
+    expect(goals[0]).toEqual({ id: 'recommended-care', progress: 1, claimedAt: now })
   })
 })

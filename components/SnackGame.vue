@@ -5,7 +5,7 @@ import type { PetOutfitId, PetSpecies } from '~/types/pet'
 import type { Challenge } from '~/utils/shareLink'
 
 // Thirty seconds of catching snacks: a word before, the numbers during, a dare after.
-export type RoundOutcome = { best: number, isBest: boolean, exp: number, affinityExp: number }
+export type RoundOutcome = { best: number, isBest: boolean, exp: number, affinityExp: number, coins: number }
 export type RoundWorld = {
   startRound: (seed: number, onRound: (event: RoundEvent, round: SnackRound) => void) => void
   stopRound: () => void
@@ -216,7 +216,7 @@ const points = (value: number) => copy.value.points.replace('{score}', String(va
           <template v-if="rival !== null">{{ rivalName }} {{ points(rival) }} · </template>{{ copy.best }} {{ points(outcome.best) }}
         </p>
         <p class="celebration__unlock">
-          {{ outcome.exp > 0 ? copy.reward.replace('{exp}', String(outcome.exp)).replace('{affinity}', String(outcome.affinityExp)) : copy.noReward }}
+          {{ outcome.exp > 0 ? copy.reward.replace('{coins}', String(outcome.coins)).replace('{exp}', String(outcome.exp)).replace('{affinity}', String(outcome.affinityExp)) : copy.noReward }}
         </p>
         <div class="celebration__actions">
           <ShareCardButton
