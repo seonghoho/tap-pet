@@ -79,18 +79,29 @@ export class World {
   private night = false
   private isClear = false
 
-  constructor(quality: Quality) {
-    this.buildIsland(quality)
-    this.buildCottage()
-    this.buildTrees(quality)
-    this.buildClouds()
+  constructor(private readonly quality: Quality) {
     this.stars = this.buildStars()
     this.falling = this.buildFalling()
     this.fireflies = this.buildFireflies()
+  }
+
+  // Sculpts everything, pausing after each part so a phone can answer touches in between.
+  // Run it to the end before showing the world.
+  *build(): Generator<void, void> {
+    this.buildIsland(this.quality)
+    yield
+    this.buildCottage()
+    yield
+    this.buildTrees(this.quality)
+    yield
+    this.buildClouds()
+    yield
     this.root.add(this.keep('room-frame', this.signpost()))
     this.root.add(this.keep('room-lamp', this.mushroomLamp()))
+    yield
     this.root.add(this.keep('room-plant', this.flowerBed()))
     this.root.add(this.keep('room-lights', this.stringLights()))
+    yield
     const mailbox = this.join(buildMailbox())
     mailbox.position.set(-3.25, groundHeight(-3.25, -0.75), -0.75)
     mailbox.rotation.y = 0.25

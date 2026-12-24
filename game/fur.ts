@@ -5,8 +5,6 @@ import {
   Group,
   InstancedMesh,
   Matrix4,
-  Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   type MeshStandardMaterialParameters,
   type Object3D,
@@ -26,8 +24,6 @@ export type FurOptions = {
 }
 
 export const furClock = { value: 0 }
-
-const shadowProxy = new MeshBasicMaterial({ colorWrite: false, depthWrite: false })
 
 export function createFur(geometry: BufferGeometry, options: FurOptions = {}): Group {
   const shells = Math.max(1, options.shells ?? 12)
@@ -96,12 +92,17 @@ export function createFur(geometry: BufferGeometry, options: FurOptions = {}): G
   for (let i = 0; i < shells; i += 1) mesh.setMatrixAt(i, identity)
   mesh.receiveShadow = true
   mesh.frustumCulled = false
+  mesh.castShadow = true
+  // The shells would cast one shadow each; the innermost one is enough.
+  let count = shells
+  mesh.onBeforeShadow = () => {
+    count = mesh.count
+    mesh.count = 1
+  }
+  mesh.onAfterShadow = () => {
+    mesh.count = count
+  }
   group.add(mesh)
-
-  // The shells themselves would cast one shadow each; a single invisible copy does it once.
-  const shadow = new Mesh(geometry, shadowProxy)
-  shadow.castShadow = true
-  group.add(shadow)
 
   return group
 }

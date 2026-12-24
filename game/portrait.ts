@@ -47,6 +47,7 @@ export function renderPortrait(input: PortraitInput): string {
 
 export function snapshot(object: Object3D, view: { y: number, height: number, pitch?: number }, size: number, type = 'image/png'): string {
   renderer ??= new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
+  renderer.debug.checkShaderErrors = Boolean(import.meta.dev)
   renderer.toneMapping = NeutralToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFSoftShadowMap

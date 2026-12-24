@@ -137,9 +137,14 @@ export function frontSurface(blobs: readonly Blob[], x: number, y: number): { z:
 export function normalAt(blobs: readonly Blob[], x: number, y: number, z: number): Vec3 {
   const e = 0.004
   const clay = pack(blobs)
-  const nx = distanceIn(clay, x + e, y, z) - distanceIn(clay, x - e, y, z)
-  const ny = distanceIn(clay, x, y + e, z) - distanceIn(clay, x, y - e, z)
-  const nz = distanceIn(clay, x, y, z + e) - distanceIn(clay, x, y, z - e)
+  // Four corners of a tetrahedron say as much as six points along the axes.
+  const a = distanceIn(clay, x + e, y - e, z - e)
+  const b = distanceIn(clay, x - e, y - e, z + e)
+  const c = distanceIn(clay, x - e, y + e, z - e)
+  const d = distanceIn(clay, x + e, y + e, z + e)
+  const nx = a - b - c + d
+  const ny = c + d - a - b
+  const nz = b + d - a - c
   const length = length3(nx, ny, nz) || 1
 
   return [nx / length, ny / length, nz / length]
