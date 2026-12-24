@@ -11,6 +11,8 @@ const TITLE_MODES: TitleMode[] = ['status', 'disguise']
 const props = defineProps<{
   species: PetSpecies
   titleMode: TitleMode
+  // Phones have no tab to hide, so they are not asked about it.
+  asksTitleMode: boolean
   invitedSpecies?: PetSpecies | null
   unreadable?: boolean
   // Shown instead of the invite line when a friend's dare is waiting.
@@ -97,7 +99,7 @@ function start(): void {
         <input v-model="draftName" type="text" maxlength="12" autocomplete="off">
       </label>
 
-      <fieldset class="adopt__mode">
+      <fieldset v-if="asksTitleMode" class="adopt__mode">
         <legend>{{ messages.setup.titleChoice.label }}</legend>
         <div class="switch">
           <button

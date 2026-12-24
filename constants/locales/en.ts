@@ -502,6 +502,15 @@ export const en = {
     invalid: 'That code doesn\'t look right. Check that you copied all of it.',
     imported: 'Moved in!',
   },
+  // The first minute with a new friend.
+  welcome: {
+    pat: 'My name is {name}! Will you pet me?',
+    care: 'That feels nice! Now press the glowing button to care for me.',
+    gift: 'Thank you! What shall we put on our island?',
+    giftTitle: 'A housewarming gift!',
+    giftBody: '{coins} coins to decorate your island.',
+    giftOpen: 'Open gift',
+  },
   // Shown by chat apps next to a link, before the game is opened.
   linkPreview: {
     invite: { title: 'A friend for your tab: {species}', description: 'Adopt the same friend or pick another. No sign-up needed.' },

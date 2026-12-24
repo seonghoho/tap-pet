@@ -11,6 +11,7 @@ import { createIsland } from '~/utils/petIsland'
 import { createPetPersonalityState } from '~/utils/petPersonality'
 import { createPetSeason } from '~/utils/petSeason'
 import { createPetStreak } from '~/utils/petStreak'
+import { createWelcome } from '~/utils/petWelcome'
 
 export function createInitialPetState(
   species: PetSpecies,
@@ -35,6 +36,7 @@ export function createInitialPetState(
     streak: createPetStreak(),
     island: createIsland(),
     season: createPetSeason(),
+    welcome: createWelcome(),
     lastUpdatedAt: now,
     lastPlayedAt: now,
   }

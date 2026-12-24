@@ -409,3 +409,37 @@ test('links from friends bring their own preview, without running the game', asy
   const home = await (await request.get('/')).text()
   expect(home).toMatch(/og:image" content="[^"]*\/og\.png"/)
 })
+
+test('the first minute leads from hello to the first thing on the island', async ({ page, isMobile }) => {
+  await page.goto('/')
+  // Phones have no tab to hide.
+  await expect(page.getByText('회사에서도 쓸 건가요?')).toHaveCount(isMobile ? 0 : 1)
+  await page.getByRole('button', { name: '같이 살기 시작' }).click()
+
+  await expect(page.locator('.bubble')).toContainText('제 이름은 몽이!')
+  await expect(page.locator('.touch-here')).toBeAttached()
+  await page.locator('.plate__face').click()
+  await expect(page.locator('.touch-here')).toHaveCount(0)
+  await expect(page.locator('.care--feed.care--first')).toBeVisible()
+
+  // Halfway there: a reload picks up where it was.
+  await page.reload()
+  await page.locator('.care--feed.care--first').click()
+  await expect(page.getByText('집들이 선물이 왔어요!')).toBeVisible()
+  await expect(page.locator('.notice')).toHaveCount(1)
+
+  await page.getByRole('button', { name: '선물 열기' }).click()
+  await expect(page.locator('.offer')).toContainText('소풍 돗자리')
+  await page.locator('.offer__buy').click()
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:state')!))
+  expect(saved.island).toMatchObject({ coins: 0, placed: { garden: 'garden-picnic' } })
+  expect(saved.welcome).toBeUndefined()
+})
+
+test('friends from before are not greeted like new ones', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await expect(page.locator('.bubble')).toBeVisible()
+  await expect(page.locator('.bubble')).not.toContainText('제 이름은')
+  await expect(page.locator('.touch-here, .care--first, .welcome-gift')).toHaveCount(0)
+})

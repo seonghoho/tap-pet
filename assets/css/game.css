@@ -241,6 +241,23 @@ button:disabled {
 .pops li:nth-child(3) { animation-delay: 0.16s; }
 .pops li:nth-child(4) { animation-delay: 0.24s; }
 
+/* Where to touch, on the friend's forehead. */
+.touch-here {
+  animation: touch 1.4s infinite ease-out;
+  border: 5px solid #fff;
+  border-radius: 50%;
+  height: 64px;
+  left: calc(50% - 32px);
+  position: absolute;
+  top: calc(100% + 22px);
+  width: 64px;
+}
+
+@keyframes touch {
+  from { opacity: 1; scale: 0.35; }
+  to { opacity: 0; scale: 1.25; }
+}
+
 @keyframes pop {
   from { opacity: 0; transform: translateY(16px) scale(0.5); }
 }
@@ -699,9 +716,9 @@ textarea:focus {
 }
 
 .notices {
+  bottom: calc(188px + env(safe-area-inset-bottom));
   left: 14px;
   position: absolute;
-  top: calc(98px + env(safe-area-inset-top));
   width: min(290px, calc(100vw - 108px));
 }
 
@@ -711,6 +728,36 @@ textarea:focus {
   box-shadow: var(--lift);
   padding: 12px 16px;
   word-break: keep-all;
+}
+
+.welcome-gift {
+  align-items: center;
+  animation: rise 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  display: grid;
+  gap: 8px 12px;
+  grid-template-columns: 56px 1fr;
+}
+
+.welcome-gift img {
+  animation: wiggle 2.4s infinite;
+  width: 56px;
+}
+
+.welcome-gift .button {
+  grid-column: 1 / -1;
+}
+
+/* Short phones: a small card, so the friend's face stays in sight. */
+@media (max-width: 859px) and (max-height: 700px) {
+  .welcome-gift {
+    grid-template-columns: 1fr;
+  }
+
+  .welcome-gift img,
+  .welcome-gift p,
+  .season-notice p {
+    display: none;
+  }
 }
 
 .notice strong {
@@ -897,6 +944,15 @@ textarea:focus {
 }
 
 .care--active img,
+.care--first .care__orb {
+  animation: glow 1s infinite alternate ease-in-out;
+  border-radius: 50%;
+}
+
+@keyframes glow {
+  to { box-shadow: 0 0 0 5px var(--sun), 0 0 26px 8px rgb(255 200 50 / 0.8); }
+}
+
 .care--recommended img {
   animation: bob 0.9s infinite alternate ease-in-out;
 }
@@ -1687,6 +1743,7 @@ textarea:focus {
   }
 
   .notices {
+    bottom: auto;
     left: 24px;
     top: 124px;
     width: 320px;

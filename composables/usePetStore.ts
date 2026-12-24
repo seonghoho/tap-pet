@@ -58,6 +58,7 @@ import {
 import { createPetReturnReport } from '~/utils/petReturnReport'
 import { getActiveStreak, hasCaredToday, recordStreakCare } from '~/utils/petStreak'
 import { getPetStatus } from '~/utils/petStatus'
+import { getWelcomeStep, openWelcomeGift } from '~/utils/petWelcome'
 import { clampStat, isDisguiseTitleId, isPetOutfitId, isPetSpecies, isThemeId } from '~/utils/petValidation'
 
 type SidePanelMode = 'status' | 'settings'
@@ -157,6 +158,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
       action: recommendation.action,
     })
   })
+  const welcomeStep = computed(() => getWelcomeStep(petState.value?.welcome))
   const streakInfo = computed(() => {
     if (!petState.value) return null
 
@@ -329,6 +331,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
         streak: recordStreakCare(previousState.streak, resolvedAt),
         island: addCoins(previousState.island, getLevelUpCoins(previousState.growth.level, result.growth.level)),
         lastPlayedAt: action === 'play' ? resolvedAt : previousState.lastPlayedAt,
+        ...(previousState.welcome ? { welcome: { ...previousState.welcome, cared: true } } : {}),
       }
       const stamped = stampSeason(caredState, resolvedAt)
       commitState(stamped?.state ?? caredState)
@@ -475,8 +478,10 @@ export function usePetStore(options: PetStoreOptions = {}) {
     settleGoalDay()
     if (!petState.value) return
 
-    const dailyGoal = progressDailyGoal(petState.value.dailyGoal, { type: 'pat' })
-    if (dailyGoal !== petState.value.dailyGoal) commitState({ ...petState.value, dailyGoal })
+    const { dailyGoal: before, welcome } = petState.value
+    const dailyGoal = progressDailyGoal(before, { type: 'pat' })
+    if (welcome && !welcome.patted) commitState({ ...petState.value, dailyGoal, welcome: { ...welcome, patted: true } })
+    else if (dailyGoal !== before) commitState({ ...petState.value, dailyGoal })
   }
 
   function skipGameGoal(): void {
@@ -514,6 +519,13 @@ export function usePetStore(options: PetStoreOptions = {}) {
     commitState({ ...before, island })
 
     return island.coins - before.island.coins
+  }
+
+  function receiveWelcomeGift(): boolean {
+    const opened = petState.value && openWelcomeGift(petState.value)
+    if (opened) commitState(opened)
+
+    return Boolean(opened)
   }
 
   function toggleIslandDecor(id: DecorId): void {
@@ -666,6 +678,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     activeSeason,
     dailyGoal,
     streakInfo,
+    welcomeStep,
     recommendedCareAction,
     recommendedCareRewardPreview,
     levelProgress,
@@ -699,6 +712,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     buyIslandDecor,
     toggleIslandDecor,
     receiveVisitGift,
+    receiveWelcomeGift,
     exportPetBackup,
     importPetBackup,
     resetPet,

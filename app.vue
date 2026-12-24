@@ -63,6 +63,10 @@ let afterCelebration: Celebration | null = null
 const seenSeason = ref('')
 const { playSound, restoreSound } = useSound()
 const viewport = ref({ width: 1280, height: 800 })
+const isTouch = ref(false)
+// On a phone, notices sit above the care buttons and the friend moves up to make room.
+const notices = ref<HTMLElement | null>(null)
+const noticeHeight = ref(0)
 const voiceSeed = ref(0)
 const flashLine = ref('')
 const rewards = ref<string[]>([])
@@ -107,6 +111,7 @@ onMounted(() => {
   if (challenge.value) trackEvent('challenge_landed', { has_pet: Boolean(pet.petState.value) })
   startVisit()
   if (invitedSpecies.value) browsing.value = invitedSpecies.value
+  isTouch.value = window.matchMedia('(hover: none) and (pointer: coarse)').matches
   measure()
   window.addEventListener('resize', measure)
   voiceSeed.value = Math.floor(Math.random() * 1000)
@@ -204,10 +209,22 @@ const insets = computed(() => {
       : { top: 96, right: 76, bottom: height * 0.57, left: 0 }
   }
 
-  return { top: isWide.value ? 100 : 130, right: 0, bottom: isWide.value ? 170 : 190, left: 0 }
+  if (isWide.value) return { top: 100, right: 0, bottom: 170, left: 0 }
+  // Small phones keep a friend of a good size; there the notice may cover its feet.
+  const room = Math.max(0, height - 130 - 190 - 250)
+
+  return { top: 130, right: 0, bottom: 190 + Math.min(noticeHeight.value, room), left: 0 }
 })
+const guideLine = computed(() => {
+  const step = pet.welcomeStep.value
+
+  return step ? messages.value.welcome[step].replace('{name}', currentPet.value?.name ?? '') : ''
+})
+const recommendedAction = computed<PetAction | null>(() =>
+  pet.recommendedCareAction.value?.action ?? (pet.welcomeStep.value === 'care' ? 'feed' : null),
+)
 const speech = computed(() =>
-  flashLine.value || (visit.value && messages.value.visit.hello) || pickVoiceLine({
+  flashLine.value || (visit.value && messages.value.visit.hello) || guideLine.value || pickVoiceLine({
     pools: messages.value.voice,
     status: effectiveStatus.value,
     hour: new Date().getHours(),
@@ -248,6 +265,21 @@ const push = usePush({
   getContent: getNotificationContent,
 })
 
+watch(notices, (element, _previous, onCleanup) => {
+  noticeHeight.value = 0
+  if (!element) return
+  const observer = new ResizeObserver(() => {
+    noticeHeight.value = element.offsetHeight ? element.offsetHeight + 10 : 0
+  })
+  observer.observe(element)
+  onCleanup(() => observer.disconnect())
+})
+watch(
+  () => pet.welcomeStep.value,
+  (step, previous) => {
+    if (step && previous) trackEvent('welcome_step', { done: previous })
+  },
+)
 watch(
   () => pet.streakInfo.value?.current ?? 0,
   (days) => {
@@ -404,6 +436,7 @@ if (linkPath) {
 }
 
 function handleSpeciesSelect(species: PetSpecies, name: string): void {
+  if (isTouch.value) pet.updatePetSettings({ titleMode: 'status' })
   pet.initializePet(species)
   pet.updatePetName(name)
   trackEvent('pet_created', {
@@ -459,6 +492,15 @@ function handleToggleDecor(id: DecorId): void {
   tryDecor.value = null
   playSound('tap')
   pet.toggleIslandDecor(id)
+}
+
+// The gift pays for one thing, so the shop opens with one already on show.
+function openGift(): void {
+  if (!pet.receiveWelcomeGift()) return
+  trackEvent('welcome_step', { done: 'gift' })
+  openIslandShop()
+  playSound('gold')
+  tryDecor.value = 'garden-picnic'
 }
 
 function openIslandShop(): void {
@@ -645,6 +687,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
             <li v-for="reward in rewards" :key="reward">{{ reward }}</li>
           </ul>
           <p class="bubble" aria-live="polite">{{ speech }}</p>
+          <span v-if="!visit && pet.welcomeStep.value === 'pat'" class="touch-here" aria-hidden="true" />
         </template>
       </GameCanvas>
 
@@ -655,6 +698,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         <AdoptScreen
           :species="browsing"
           :title-mode="effectiveSettings.titleMode"
+          :asks-title-mode="!isTouch"
           :invited-species="invitedSpecies"
           :unreadable="pet.unreadableSave.value"
           :dare="challenge ? messages.minigame.dareAdopt.replace('{name}', challenge.name || messages.minigame.someone).replace('{score}', String(challenge.score)) : undefined"
@@ -707,19 +751,20 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           </button>
         </nav>
 
-        <div v-if="!sheet && !isHudHidden" class="notices">
-          <section v-if="pet.returnReport.value" class="notice return-report" aria-live="polite">
+        <div v-if="!sheet && !isHudHidden" ref="notices" class="notices">
+          <WelcomeGift v-if="pet.welcomeStep.value === 'gift'" @open="openGift" />
+          <section v-else-if="pet.returnReport.value" class="notice return-report" aria-live="polite">
             <p>{{ messages.returnReport.elapsed[pet.returnReport.value.bucket] }}</p>
             <strong>{{ messages.returnReport.status[pet.returnReport.value.status].replace('{name}', currentPet.name) }}</strong>
           </section>
           <SeasonNotice
-            v-else-if="pet.activeSeason.value && seenSeason !== pet.activeSeason.value.key && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
+            v-else-if="!pet.welcomeStep.value && pet.activeSeason.value && seenSeason !== pet.activeSeason.value.key && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
             :event="pet.activeSeason.value"
             @open="openSeason"
             @dismiss="hideSeasonNotice"
           />
           <PinTip
-            v-else-if="currentPet.growth.exp > 0 || currentPet.growth.level > 1"
+            v-else-if="!pet.welcomeStep.value && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
             :notifies="effectiveSettings.careNotifications === true"
             @update-settings="handleSettingsUpdate"
             @how-to-install="openSheet('settings')"
@@ -733,7 +778,8 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :cooldowns="pet.actionCooldowns.value"
           :active-action="pet.activeReaction.value"
           :limit="pet.actionLimitInfo.value"
-          :recommended="pet.recommendedCareAction.value?.action ?? null"
+          :recommended="recommendedAction"
+          :is-first="pet.welcomeStep.value === 'care'"
           @action="handleAction"
           :can-play-game="isWorldLive"
           @recharge="handleRecharge"

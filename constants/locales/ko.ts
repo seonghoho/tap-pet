@@ -502,6 +502,15 @@ export const ko = {
     invalid: '코드가 맞지 않아요. 전부 복사했는지 확인해 주세요.',
     imported: '이사 완료!',
   },
+  // The first minute with a new friend.
+  welcome: {
+    pat: '제 이름은 {name}! 저를 쓰다듬어 볼래요?',
+    care: '기분 좋아요! 이제 반짝이는 버튼으로 돌봐 주세요.',
+    gift: '고마워요! 우리 섬에 무엇을 놓을까요?',
+    giftTitle: '집들이 선물이 왔어요!',
+    giftBody: '코인 {coins}개로 우리 섬을 꾸며 보세요.',
+    giftOpen: '선물 열기',
+  },
   // Shown by chat apps next to a link, before the game is opened.
   linkPreview: {
     invite: { title: '우리 집 {species}, 너희 집에도?', description: '같은 친구를 데려와도 되고, 다른 친구를 골라도 돼요. 가입 없이 바로 시작해요.' },

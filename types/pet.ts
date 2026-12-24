@@ -250,9 +250,13 @@ export type PetState = {
   streak: PetStreak
   island: PetIsland
   season: PetSeason
+  // Only while the first minute with a new friend is not finished (utils/petWelcome.ts).
+  welcome?: PetWelcome
   lastUpdatedAt: number
   lastPlayedAt: number
 }
+
+export type PetWelcome = { patted: boolean, cared: boolean }
 
 export type PetStreak = {
   current: number

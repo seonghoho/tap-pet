@@ -18,6 +18,7 @@ export type AnalyticsEvents = {
   care_recharge_used: Record<string, never>
   daily_goal_claimed: { streak: number, goal: string, all: boolean }
   decor_bought: { item: string, coins_left: number }
+  welcome_step: { done: 'pat' | 'care' | 'gift' }
   season_stamp: { event: SeasonEventId | 'none', stamps: number }
   streak_extended: { days: number }
   return_visit: { bucket: PetReturnReportBucket, status: PetStatus }

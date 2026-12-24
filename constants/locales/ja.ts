@@ -502,6 +502,15 @@ export const ja = {
     invalid: 'コードが正しくありません。すべてコピーしたか確認してください。',
     imported: '引っ越し完了！',
   },
+  // The first minute with a new friend.
+  welcome: {
+    pat: 'わたしの名前は{name}！なでてくれる？',
+    care: 'いい気持ち！次は光っているボタンでお世話してね。',
+    gift: 'ありがとう！島に何を置こうかな？',
+    giftTitle: '引っ越し祝いが届きました！',
+    giftBody: 'コイン{coins}枚で島を飾りましょう。',
+    giftOpen: 'プレゼントを開ける',
+  },
   // Shown by chat apps next to a link, before the game is opened.
   linkPreview: {
     invite: { title: 'うちの{species}、あなたのタブにも？', description: '同じ友だちでも、ほかの友だちでも。登録なしですぐ始められます。' },
