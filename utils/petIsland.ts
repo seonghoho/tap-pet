@@ -1,4 +1,4 @@
-import { DECOR, DECOR_SLOTS, LEVEL_UP_COINS, type Decor } from '~/constants/island'
+import { DECOR, DECOR_SLOTS, LEVEL_UP_COINS, VISIT_COINS, type Decor } from '~/constants/island'
 import type { DecorId, PetIsland } from '~/types/pet'
 
 export function createIsland(level = 1): PetIsland {
@@ -28,11 +28,18 @@ export function normalizeIsland(value: unknown, level: number): PetIsland {
   }
   const coins = Number(record.coins)
 
-  return { coins: Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0, owned, placed }
+  const giftOn = typeof record.giftOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.giftOn) ? { giftOn: record.giftOn } : {}
+
+  return { coins: Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0, owned, placed, ...giftOn }
 }
 
 export function addCoins(island: PetIsland, coins: number): PetIsland {
   return coins > 0 ? { ...island, coins: island.coins + Math.floor(coins) } : island
+}
+
+// The first friend visited in a day has a few coins to give. Null when today's are taken.
+export function takeVisitGift(island: PetIsland, today: string): PetIsland | null {
+  return island.giftOn === today ? null : { ...addCoins(island, VISIT_COINS), giftOn: today }
 }
 
 // Buys an item and puts it on the island. Null when it is unknown, owned or too expensive.
@@ -41,6 +48,7 @@ export function buyDecor(island: PetIsland, id: DecorId): PetIsland | null {
   if (!decor || decor.event || island.owned.includes(id) || island.coins < decor.price) return null
 
   return {
+    ...island,
     coins: island.coins - decor.price,
     owned: [...island.owned, id],
     placed: { ...island.placed, [decor.slot]: id },

@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DECOR, DECOR_SLOTS, LEVEL_UP_COINS } from '~/constants/island'
+import { DECOR, DECOR_SLOTS, LEVEL_UP_COINS, VISIT_COINS } from '~/constants/island'
 import { PET_STORAGE_VERSION } from '~/constants/pet'
 import { decodePetBackup, encodePetBackup } from '~/utils/petBackup'
 import { createInitialPetState } from '~/utils/petFactory'
-import { addCoins, buyDecor, createIsland, normalizeIsland, toggleDecor } from '~/utils/petIsland'
+import { addCoins, buyDecor, createIsland, normalizeIsland, takeVisitGift, toggleDecor } from '~/utils/petIsland'
 import { parseStoredPetState, toStoredPetState } from '~/utils/petValidation'
 
 const rich = { coins: 1000, owned: [], placed: {} }
@@ -24,6 +24,15 @@ describe('island decorating', () => {
     expect(island).toEqual({ coins: 760, owned: ['garden-pond'], placed: { garden: 'garden-pond' } })
     expect(buyDecor(island, 'garden-pond')).toBeNull()
     expect(buyDecor({ ...rich, coins: 239 }, 'garden-pond')).toBeNull()
+  })
+
+  it('finds a visiting gift once a day, and remembers it when saved', () => {
+    const visited = takeVisitGift(rich, '2026-12-24')!
+    expect(visited.coins).toBe(rich.coins + VISIT_COINS)
+    expect(takeVisitGift(normalizeIsland(JSON.parse(JSON.stringify(visited)), 1), '2026-12-24')).toBeNull()
+    expect(takeVisitGift(buyDecor(visited, 'yard-pinwheel')!, '2026-12-24')).toBeNull()
+    expect(takeVisitGift(visited, '2026-12-25')!.coins).toBe(rich.coins + 2 * VISIT_COINS)
+    expect(normalizeIsland({ ...rich, giftOn: 'tomorrow' }, 1)).not.toHaveProperty('giftOn')
   })
 
   it('never sells the gifts of a season', () => {

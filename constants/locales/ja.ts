@@ -502,6 +502,18 @@ export const ja = {
     invalid: 'コードが正しくありません。すべてコピーしたか確認してください。',
     imported: '引っ越し完了！',
   },
+  visit: {
+    title: '{name}の島',
+    hello: '遊びに来てくれてありがとう！',
+    gift: '訪問プレゼントでコイン{coins}枚をもらいました。',
+    home: '自分の島へ帰る',
+    adopt: 'わたしも友だちを迎える',
+    reply: '自分の島も見せる',
+    share: '友だちに島を見せる',
+    shareText: '{name}の島に遊びに来てね！',
+    copied: 'リンクをコピーしました。友だちに貼り付けてください。',
+    failed: 'リンクを送れませんでした。もう一度試しますか？',
+  },
   season: {
     events: {
       seollal: { name: '旧正月', greeting: 'あけましておめでとう！' },

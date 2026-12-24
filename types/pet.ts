@@ -200,6 +200,8 @@ export type PetIsland = {
   coins: number
   owned: readonly DecorId[]
   placed: Partial<Record<DecorSlot, DecorId>>
+  // The last day a friend's island gave a visiting gift.
+  giftOn?: string
 }
 
 export type PetSeason = {

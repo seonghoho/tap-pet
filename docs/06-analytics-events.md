@@ -45,6 +45,8 @@
 | `care_recharge_used` | – | 하루 한 번 충전을 실제로 사용 |
 | `daily_goal_claimed` | `streak`, `goal`, `all` (셋을 다 받았는지) | 오늘의 목표 하나의 보상 수령 |
 | `decor_bought` | `item`, `coins_left` | 코인으로 섬 물건을 삼 |
+| `island_shared` | `result` (`shared`/`copied`), `source` (`closet`/`visit`) | 섬 구경 링크를 보냄 |
+| `island_visited` | `has_pet`, `gift` | 섬 구경 링크로 들어옴. `gift`는 하루 한 번 코인을 받았는지 |
 | `season_stamp` | `event`, `stamps` | 시즌 이벤트 중 그날 첫 돌봄으로 도장을 받음 (3개: 장식, 5개: 옷) |
 | `streak_extended` | `days` | 연속 돌봄 일수가 2일 이상으로 늘어남 |
 | `return_visit` | `bucket`, `status` | 30분 이상 비운 뒤 복귀해 복귀 리포트가 뜸 |

@@ -502,6 +502,18 @@ export const en = {
     invalid: 'That code doesn\'t look right. Check that you copied all of it.',
     imported: 'Moved in!',
   },
+  visit: {
+    title: '{name}\'s island',
+    hello: 'Thank you for visiting!',
+    gift: 'You found a gift: {coins} coins.',
+    home: 'Back to my island',
+    adopt: 'Adopt a friend too',
+    reply: 'Show my island back',
+    share: 'Show my island to a friend',
+    shareText: 'Come and see {name}\'s island!',
+    copied: 'Link copied. Paste it to a friend.',
+    failed: 'The link could not be sent. Try again?',
+  },
   season: {
     events: {
       seollal: { name: 'Lunar New Year', greeting: 'Happy Lunar New Year!' },

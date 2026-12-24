@@ -1448,6 +1448,62 @@ textarea:focus {
   from { opacity: 0; transform: translateY(60px); }
 }
 
+.visit {
+  background: var(--paper);
+  border-radius: 30px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  box-shadow: var(--lift);
+  display: grid;
+  gap: 8px;
+  left: 50%;
+  padding: 18px 22px 20px;
+  pointer-events: auto;
+  position: absolute;
+  text-align: center;
+  translate: -50%;
+  width: min(400px, calc(100% - 28px));
+  word-break: keep-all;
+}
+
+.visit h1 {
+  font-size: 26px;
+  line-height: 1.25;
+}
+
+.visit p {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.visit .visit__gift {
+  align-items: center;
+  background: var(--paper-deep);
+  border-radius: 14px;
+  color: var(--ink);
+  display: flex;
+  font-weight: 700;
+  gap: 6px;
+  justify-content: center;
+  padding: 6px 14px;
+}
+
+.visit__gift img {
+  height: 24px;
+  width: 24px;
+}
+
+.island-share {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+}
+
+.island-share p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 .celebration__medal {
   height: 116px;
   position: absolute;
