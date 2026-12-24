@@ -2,26 +2,42 @@
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '')
 const description = '탭 한 칸에 사는 작은 친구. 작은 섬에서 함께 살고, 배고프거나 심심하면 탭 아이콘에서 불러요.'
 
+// Bagel Fat One: doughy Korean/Latin display type to match the clay world. Mochiy Pop One covers Japanese.
+const fonts = [
+  'https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Mochiy+Pop+One&display=swap',
+  'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css',
+]
+
+// Runs before the app arrives. Fonts are added by script so a slow font host cannot hold back
+// the first picture, and the loading screen already shows whoever lives here.
+const firstPaint = `(function(d){
+${JSON.stringify(fonts)}.forEach(function(h){var l=d.createElement('link');l.rel='stylesheet';l.href=h;d.head.appendChild(l)});
+var s=(/[?&]pet=(cat|dog|hedgehog|rabbit|penguin|hamster)(&|$)/.exec(location.search)||[])[1]||'cat';
+try{var p=JSON.parse(localStorage.getItem('tab-pet:state')).species;if(/^(cat|dog|hedgehog|rabbit|penguin|hamster)$/.test(p))s=p}catch(e){}
+d.documentElement.style.setProperty('--friend','url(/pets/'+s+'.webp)')
+})(document)`
+
+// Pictures keep their names when they change, so they are checked again after a day.
+const PICTURES = 'public, max-age=86400, stale-while-revalidate=604800'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
   css: ['~/assets/css/game.css'],
   devtools: { enabled: false },
   experimental: {
     appManifest: false,
+    // The page carries its own data; nothing is worth a second request.
+    payloadExtraction: false,
   },
   app: {
     head: {
       title: 'Tab Pet',
       link: [
-        // Bagel Fat One: doughy Korean/Latin display type to match the clay world. Mochiy Pop One covers Japanese.
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Mochiy+Pop+One&display=swap' },
-        {
-          rel: 'stylesheet',
-          href: 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css',
-        },
+        { rel: 'preconnect', href: 'https://cdn.jsdelivr.net', crossorigin: '' },
       ],
+      script: [{ innerHTML: firstPaint, tagPosition: 'head' }],
       meta: [
         { name: 'description', content: description },
         { name: 'theme-color', content: '#7ccbff' },
@@ -35,6 +51,12 @@ export default defineNuxtConfig({
         { name: 'twitter:card', content: 'summary_large_image' },
       ],
     },
+  },
+  // The page is the same for everyone (each pet lives in its browser), so it is made once.
+  routeRules: {
+    '/': { prerender: true },
+    '/ui/**': { headers: { 'cache-control': PICTURES } },
+    '/pets/**': { headers: { 'cache-control': PICTURES } },
   },
   typescript: {
     strict: true,

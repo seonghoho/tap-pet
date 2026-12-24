@@ -25,6 +25,7 @@ import {
 } from 'three'
 import type { PetAction, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { createFur } from './fur'
+import { HABIT_SECONDS, type Moment, type Pose, REST, signatureMove } from './moves'
 import { createOutfit } from './outfits'
 import { type Sculpture, frontSurface, normalAt, distanceAt, sculpt } from './sculpt'
 import { type AppendageSpec, SPECIES, type SpeciesSpec } from './species'
@@ -46,6 +47,9 @@ export type PetDrive = {
   cheering?: boolean
   still?: boolean
 }
+
+// Height the friend turns and tumbles around.
+const WAIST = 0.95
 
 // Sculpting a part takes a few milliseconds; each one is made once per page.
 const sculpted = new Map<Sculpture, BufferGeometry>()
@@ -78,6 +82,8 @@ export class PetModel {
   readonly root = new Group()
   readonly species: PetSpecies
   private readonly spec: SpeciesSpec
+  // Turns and flips happen around the belly; everything else hangs below it.
+  private readonly tumble = new Group()
   private readonly squash = new Group()
   private readonly torso = new Group()
   readonly head = new Group()
@@ -100,11 +106,20 @@ export class PetModel {
   private blinkAt = 1.5
   private lastHeight = 0
   private stepPhase = 0
+  private moment: Moment | null = null
+  private momentTime = 0
+  private habitIn = 6
+  private readonly pose: Pose = { ...REST, lift: [0, 0], reach: [0, 0] }
 
   constructor(species: PetSpecies, private readonly quality: Quality = 'high') {
     this.species = species
     this.spec = SPECIES[species]
-    this.root.add(this.squash)
+    const waist = new Group()
+    this.tumble.position.y = WAIST
+    waist.position.y = -WAIST
+    this.root.add(this.tumble)
+    this.tumble.add(waist)
+    waist.add(this.squash)
     this.squash.add(this.torso)
     this.buildBody()
     this.buildHead()
@@ -141,42 +156,50 @@ export class PetModel {
   update(dt: number, time: number, drive: PetDrive): void {
     const { mood, action } = drive
     dt = Math.max(0, dt)
+    const move = this.strike(dt, drive)
     const asleep = action === 'sleep' || (mood === 'sleepy' && !action && !drive.petted)
     const joyful = drive.petted || drive.cheering || action === 'play' || action === 'wash' || (mood === 'excited' && !action)
     const low = !action && !drive.petted && (mood === 'hungry' || mood === 'bored' || mood === 'dirty')
     const t = drive.still ? 0 : time
 
     // Sitting down for quiet moments.
-    const wantsSit = drive.walk < 0.1 && !drive.cheering && (asleep || action === 'feed' || action === 'wash' || mood === 'hungry' || mood === 'bored') && action !== 'play'
+    const wantsSit = drive.walk < 0.1 && !drive.cheering && (asleep || action === 'feed' || action === 'wash' || mood === 'hungry' || mood === 'bored') && action !== 'play' && !(asleep && this.species === 'penguin')
     this.sit = MathUtils.damp(this.sit, wantsSit ? 1 : 0, 7, dt)
 
     // Hops: big for play, tiny for walking.
-    this.stepPhase += dt * (9 + drive.walk * 3) * (drive.walk > 0.05 ? 1 : 0)
-    const hopping = action === 'play' || drive.cheering || (mood === 'excited' && !action && Math.sin(t * 0.9) > 0.1)
-    const hop = drive.still ? 0 : hopping ? Math.abs(Math.sin(t * 6.4)) * (action === 'play' ? 0.5 : 0.26) : Math.abs(Math.sin(this.stepPhase)) * 0.11 * drive.walk
+    const stride = Math.max(drive.walk, move.run)
+    this.stepPhase += dt * (9 + stride * 3) * (stride > 0.05 ? 1 : 0)
+    const hopping = drive.cheering || (mood === 'excited' && !action && Math.sin(t * 0.9) > 0.1)
+    const bob = drive.still ? 0 : hopping ? Math.abs(Math.sin(t * 6.4)) * 0.26 : Math.abs(Math.sin(this.stepPhase)) * 0.11 * drive.walk
+    const hop = bob + move.hop
     const vertical = (hop - this.lastHeight) / Math.max(dt, 0.001)
     this.lastHeight = hop
 
     const breath = Math.sin(t * (asleep ? 1.5 : 2.6)) * (asleep ? 0.03 : 0.014)
-    const landing = hopping && hop < 0.09 ? (0.09 - hop) * 1.1 : 0
-    const press = this.bounce.step(0, dt) - landing + MathUtils.clamp(vertical * 0.018, -0.05, 0.08)
+    const landing = hopping && bob < 0.09 ? (0.09 - bob) * 1.1 : 0
+    const press = this.bounce.step(0, dt) - landing + MathUtils.clamp(vertical * 0.018, -0.05, 0.08) + move.stretch
     const tall = 1 + breath + press
     this.squash.scale.set(1 / Math.sqrt(Math.max(tall, 0.5)), Math.max(tall, 0.5), 1 / Math.sqrt(Math.max(tall, 0.5)))
-    this.squash.position.y = hop - this.sit * 0.1
-    this.squash.rotation.z = Math.sin(this.stepPhase) * 0.09 * drive.walk + (action === 'wash' ? Math.sin(t * 17) * 0.05 : 0)
+    this.squash.position.y = bob - this.sit * 0.1
+    // Leaving the ground stays upwards, even upside down.
+    this.tumble.position.set(move.slide, WAIST + move.hop, 0)
+    this.tumble.rotation.set(move.flip, move.turn, 0, 'YXZ')
+    this.squash.rotation.z = Math.sin(this.stepPhase) * 0.09 * drive.walk + move.roll
 
     // Head: heavy, so it lags and overshoots.
     const lookScale = asleep ? 0 : 1
-    this.head.rotation.y = this.headTurn.step(drive.look.x * 0.5 * lookScale, dt)
+    this.head.rotation.y = this.headTurn.step(drive.look.x * 0.5 * lookScale, dt) + move.headTurn
     const nod = asleep ? 0.2 + Math.sin(t * 1.5) * 0.04 : low ? 0.12 : -drive.look.y * 0.22
-    this.head.rotation.x = this.headNod.step(nod + (action === 'feed' ? 0.07 + Math.sin(t * 13) * 0.045 : 0), dt)
+    this.head.rotation.x = this.headNod.step(nod, dt) + move.headNod
     const idleTilt = Math.sin(t * 0.7) * 0.05 + (mood === 'bored' && !action ? 0.16 : 0)
-    this.head.rotation.z = this.headTilt.step(asleep ? 0.17 : drive.petted ? Math.sin(t * 7) * 0.09 : idleTilt, dt)
+    this.head.rotation.z = this.headTilt.step(asleep ? 0.17 : drive.petted ? 0 : idleTilt, dt) + move.headTilt
     this.head.position.y = 0.84 - this.sit * 0.01 + breath * 0.5
+
+    this.head.scale.x = 1 + move.cheeks * 0.1
 
     // Ears trail behind vertical movement and flick now and then.
     const flick = Math.sin(t * 0.53) > 0.985 ? Math.sin(t * 40) * 0.18 : 0
-    const swing = this.earSpring.step(MathUtils.clamp(-vertical * 0.09, -0.4, 0.4) - (low ? 0.24 : 0) - (asleep ? 0.18 : 0), dt)
+    const swing = this.earSpring.step(MathUtils.clamp(-vertical * 0.09, -0.4, 0.4) - (low ? 0.24 : 0) - (asleep ? 0.18 : 0), dt) + move.ears
     this.ears.forEach((ear, index) => {
       ear.rotation.z = (index === 0 ? 1 : -1) * (swing + (index === 0 ? flick : 0))
       ear.rotation.x = swing * 0.3
@@ -186,18 +209,22 @@ export class PetModel {
     const wave = joyful ? 1 : 0
     this.arms.forEach((arm, index) => {
       const side = index === 0 ? 1 : -1
-      const lift = drive.cheering || action === 'play' ? 1.75 + Math.sin(t * 13 + index) * 0.22 : drive.petted ? 0.5 : action === 'wash' ? 0.7 + Math.sin(t * 15 + index * 3) * 0.4 : 0
+      const lift = drive.cheering ? 1.75 + Math.sin(t * 13 + index) * 0.22 : 0
       const reach = action === 'feed' ? -1.35 + Math.sin(t * 13) * 0.08 : asleep ? -0.4 : 0
-      arm.rotation.z = MathUtils.damp(arm.rotation.z, side * (lift + Math.sin(t * 2.6) * 0.03 * (1 - wave) - (action === 'feed' ? 0.62 : 0)), 12, dt)
-      arm.rotation.x = MathUtils.damp(arm.rotation.x, reach + Math.sin(this.stepPhase + index * Math.PI) * 0.5 * drive.walk, 12, dt)
+      arm.rotation.z = MathUtils.damp(arm.rotation.z, side * (lift + Math.sin(t * 2.6) * 0.03 * (1 - wave) - (action === 'feed' ? 0.62 : 0) + move.lift[index]!), 16, dt)
+      arm.rotation.x = MathUtils.damp(arm.rotation.x, reach + Math.sin(this.stepPhase + index * Math.PI) * 0.5 * drive.walk + move.reach[index]!, 16, dt)
+      // Short arms: raised to the face, the whole paw comes forward so the big head cannot hide it.
+      const raised = MathUtils.smoothstep(-arm.rotation.x, 1.4, 1.9)
+      const { at } = this.spec.arm
+      arm.position.set(at[0] * side, at[1] + raised * 0.2, at[2] + raised * 0.42)
     })
 
     this.feet.forEach((foot, index) => {
       const spec = this.spec.foot.at
       const side = index === 0 ? 1 : -1
-      const stride = Math.sin(this.stepPhase + index * Math.PI) * drive.walk
-      foot.position.set(side * (spec[0] + this.sit * 0.07), spec[1] + Math.max(0, stride) * 0.1 + this.sit * 0.13, spec[2] + stride * 0.16 + this.sit * 0.24)
-      foot.rotation.x = -this.sit * 1.05 - stride * 0.4
+      const kick = Math.sin(this.stepPhase + index * Math.PI) * stride
+      foot.position.set(side * (spec[0] + this.sit * 0.07), spec[1] + Math.max(0, kick) * 0.1 + this.sit * 0.13, spec[2] + kick * 0.16 + this.sit * 0.24)
+      foot.rotation.x = -this.sit * 1.05 - kick * 0.4
       foot.rotation.y = side * (0.16 + this.sit * 0.22)
     })
 
@@ -225,6 +252,40 @@ export class PetModel {
     for (const [shape, object] of this.mouths) object.visible = shape === mouth
     for (const brow of this.brows) brow.visible = low
     this.face.position.set(drive.look.x * 0.018 * lookScale, drive.look.y * 0.014 * lookScale, 0)
+  }
+
+  // Which of its own moves the friend is in the middle of, eased so any of them can be cut short.
+  private strike(dt: number, drive: PetDrive): Pose {
+    const free = !drive.still && drive.walk < 0.1 && !drive.cheering
+    const calm = free && !drive.action && !drive.petted && (drive.mood === 'fine' || drive.mood === 'happy')
+    let moment: Moment | null = !free ? null : drive.action ?? (drive.petted ? 'petted' : drive.mood === 'sleepy' ? 'sleep' : null)
+    if (calm) {
+      this.habitIn -= dt
+      if (this.habitIn < 0) moment = 'habit'
+      if (this.habitIn < -HABIT_SECONDS) this.habitIn = 9 + Math.random() * 9
+    } else if (this.habitIn < 0) {
+      this.habitIn = 6
+    }
+    if (moment !== this.moment) {
+      this.moment = moment
+      this.momentTime = 0
+    }
+    const goal = moment ? signatureMove(this.species, moment, this.momentTime) : REST
+    this.momentTime += dt
+
+    const { pose } = this
+    const ease = (from: number, to: number) => MathUtils.damp(from, to, 26, dt)
+    // A finished somersault is the same as none: never unwind it.
+    const round = (from: number, to: number) => ease(from + Math.round((to - from) / (Math.PI * 2)) * Math.PI * 2, to)
+    pose.turn = round(pose.turn, goal.turn)
+    pose.flip = round(pose.flip, goal.flip)
+    for (const key of ['hop', 'slide', 'roll', 'stretch', 'headNod', 'headTilt', 'headTurn', 'ears', 'run', 'cheeks'] as const) pose[key] = ease(pose[key], goal[key])
+    for (const side of [0, 1] as const) {
+      pose.lift[side] = ease(pose.lift[side], goal.lift[side])
+      pose.reach[side] = ease(pose.reach[side], goal.reach[side])
+    }
+
+    return pose
   }
 
   dispose(): void {

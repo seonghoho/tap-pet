@@ -120,12 +120,22 @@ button:disabled {
 }
 
 .loading {
-  color: #fff;
+  color: var(--ink);
   display: grid;
   font-family: var(--display);
   font-size: 22px;
+  gap: 12px;
   height: 100%;
+  place-content: center;
   place-items: center;
+}
+
+/* Whoever lives here, set in the page itself before the app arrives (nuxt.config.ts). */
+.loading::before {
+  background: var(--friend) center / contain no-repeat;
+  content: "";
+  height: 220px;
+  width: 220px;
 }
 
 .world,
@@ -1105,6 +1115,105 @@ textarea:focus {
   display: grid;
   gap: 8px;
   text-align: center;
+}
+
+.share-sheet {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  margin: auto;
+  max-height: 100dvh;
+  max-width: none;
+  overflow: visible;
+  padding: 12px;
+}
+
+.share-sheet::backdrop {
+  background: rgb(50 28 70 / 0.62);
+}
+
+.share-sheet__card {
+  background: var(--paper);
+  border-radius: 34px;
+  box-shadow: var(--lift);
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  position: relative;
+  /* As wide as the card can be with everything still on one screen. */
+  width: min(360px, calc(100vw - 24px), calc((100dvh - 230px) * 0.8 + 32px));
+}
+
+.share-sheet__preview {
+  aspect-ratio: 4 / 5;
+  background: var(--paper-deep);
+  border-radius: 24px;
+  overflow: hidden;
+}
+
+.share-sheet__preview > * {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.share-sheet__close {
+  background: var(--paper);
+  box-shadow: var(--lift);
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  z-index: 1;
+}
+
+.share-sheet__kinds {
+  background: var(--paper-deep);
+  border-radius: 999px;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 4px;
+}
+
+.share-sheet__kinds button {
+  border-radius: 999px;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+}
+
+.share-sheet__kinds button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.share-sheet__send {
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.share-sheet__progress {
+  background: rgb(255 255 255 / 0.45);
+  inset: 0;
+  position: absolute;
+  transform-origin: left;
+}
+
+.share-sheet__label {
+  position: relative;
+}
+
+.share-sheet__notice {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.share-sheet__notice:empty {
+  display: none;
 }
 
 .closet {
