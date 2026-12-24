@@ -27,9 +27,12 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
-        command: 'npm run dev -- --host 127.0.0.1 --port 3000',
+        // CI plays the built game, which is what people get (the service worker is only there).
+        command: process.env.CI
+          ? 'npm run build && HOST=127.0.0.1 PORT=3000 node .output/server/index.mjs'
+          : 'npm run dev -- --host 127.0.0.1 --port 3000',
         url: baseURL,
-        timeout: 120_000,
+        timeout: 240_000,
         reuseExistingServer: !process.env.CI,
       },
 })

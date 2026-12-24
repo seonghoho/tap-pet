@@ -14,7 +14,7 @@ export type CareNotificationContent = {
 }
 
 // Fires one browser notification when the pet starts needing care while the tab is hidden.
-// No service worker: the tab has to stay open, which is how Tab Pet is meant to be used.
+// For when the game is closed altogether, see usePush.ts.
 export function useCareNotifications(input: {
   status: Source<PetStatus | null>
   settings: Source<PetSettings>
@@ -30,18 +30,38 @@ export function useCareNotifications(input: {
     if (!canNotify() || isCoolingDown(Date.now())) return
 
     const content = input.getContent(next)
-    const notification = new Notification(content.title, {
-      body: content.body,
-      icon: input.iconUrl.value,
-      tag: 'tab-pet-care',
-    })
+    if (!show(content, input.iconUrl.value)) return
+    markNotified(Date.now())
+    input.onShown?.(next)
+  })
+}
+
+function show(content: CareNotificationContent, icon: string): boolean {
+  const options = { body: content.body, icon, tag: 'tab-pet-care' }
+  // Android only lets the service worker show notifications; public/sw.js handles the tap.
+  const workers = typeof navigator === 'undefined' ? undefined : navigator.serviceWorker
+  if (workers?.controller) {
+    void workers.ready.then((registration) => registration.showNotification(content.title, options)).catch(() => {})
+    return true
+  }
+  try {
+    const notification = new Notification(content.title, options)
     notification.onclick = () => {
       window.focus()
       notification.close()
     }
-    markNotified(Date.now())
-    input.onShown?.(next)
-  })
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function askToNotify(): Promise<'granted' | 'denied' | 'unsupported'> {
+  if (!isNotificationSupported()) return 'unsupported'
+  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+
+  return permission === 'granted' ? 'granted' : 'denied'
 }
 
 export function isNotificationSupported(): boolean {

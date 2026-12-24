@@ -13,6 +13,9 @@ How it is put together:
   friend card.
 - `components/` and `assets/css/game.css`: the interface on top of the island.
 - `composables/` and `utils/`: game rules, saving, tab title and icon, purchases.
+- `public/sw.js` and `public/manifest.webmanifest`: home-screen install, offline visits and
+  notifications. `server/utils/push.ts` sends the ones for when the game is closed; it stays
+  off until its keys are set (`docs/07-launch.md`).
 
 There are no model or image source files: every icon and still picture is photographed from
 the same 3D models. After changing how a pet looks, take the photos again:

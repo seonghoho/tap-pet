@@ -4,6 +4,7 @@
 //   public/pets/*.webp       full-body stills (thumbnails, and when WebGL is missing)
 //   public/pets/dressed/     the same friends in each outfit (closet)
 //   extension/static/icons   extension icons
+//   public/app/*.png         home-screen and notification icons
 //   public/og.png            link preview
 // Run after changing anything in game/: npm run sprites
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -66,6 +67,26 @@ for (const name of await page.evaluate(() => window.studio.icons)) {
 for (const size of [16, 32, 48, 128]) {
   save(`extension/static/icons/icon-${size}.png`, await portrait({ species: 'cat', status: 'happy', crop: 'head', size }))
 }
+
+// Home-screen icons: the kitten looking out of the sky. Phones cut "maskable" ones to their
+// own shape, so everything that matters stays in the middle.
+const kitten = await portrait({ species: 'cat', status: 'happy', size: 1024 })
+const appIcon = async (name, size, { round = 0, face = 1.36, top = 0.02 } = {}) => {
+  await page.setViewportSize({ width: size, height: size })
+  await page.setContent(`<style>body{margin:0;background:none}div{width:100vw;height:100vh;border-radius:${round * 100}%;overflow:hidden;background:linear-gradient(#7ccbff,#c4ebff 60%,#fff4dc);position:relative}img{position:absolute;width:${face * 100}%;left:${(1 - face) * 50}%;top:${top * 100}%}</style><div><img src="${kitten}"></div>`, { waitUntil: 'load' })
+  const path = resolve(root, `public/app/${name}-${size}.png`)
+  mkdirSync(dirname(path), { recursive: true })
+  await page.screenshot({ path, omitBackground: true })
+}
+await appIcon('icon', 192, { round: 0.22 })
+await appIcon('icon', 512, { round: 0.22 })
+await appIcon('maskable', 512, { face: 1.08, top: 0.14 })
+await appIcon('apple', 180)
+// Android's status bar only uses the outline: a paw.
+await page.setViewportSize({ width: 96, height: 96 })
+await page.setContent('<style>body{margin:0;background:none}</style><svg viewBox="0 0 96 96" width="96" height="96" fill="#fff"><ellipse cx="48" cy="63" rx="24" ry="19"/><ellipse cx="19" cy="42" rx="9" ry="12"/><ellipse cx="37" cy="24" rx="9" ry="13"/><ellipse cx="59" cy="24" rx="9" ry="13"/><ellipse cx="77" cy="42" rx="9" ry="12"/></svg>')
+await page.screenshot({ path: resolve(root, 'public/app/badge-96.png'), omitBackground: true })
+await page.setViewportSize({ width: 1200, height: 630 })
 
 // Link preview: the whole crew.
 const crew = []

@@ -15,6 +15,7 @@ const props = defineProps<{
   unreadable?: boolean
   // Shown instead of the invite line when a friend's dare is waiting.
   dare?: string
+  importBackup: (code: string) => boolean
 }>()
 
 const emit = defineEmits<{
@@ -24,8 +25,14 @@ const emit = defineEmits<{
 }>()
 
 const { locale, messages } = useLocale()
+const { isApple, isInstalled } = useInstall()
 const draftName = ref(getSuggestedName(props.species, locale.value))
 const label = computed(() => messages.value.species[props.species].label)
+// A fresh home-screen app on an iPhone starts empty: most people opening it bring a friend.
+const isLikelyMoving = isApple.value && isInstalled.value
+const isMoving = ref(isLikelyMoving)
+const movingCode = ref('')
+const isCodeWrong = ref(false)
 const isInvite = computed(() => props.invitedSpecies === props.species)
 
 watch([() => props.species, locale], ([species, language], [previous]) => {
@@ -36,6 +43,10 @@ watch([() => props.species, locale], ([species, language], [previous]) => {
 function step(direction: 1 | -1): void {
   const index = SPECIES.indexOf(props.species)
   emit('browse', SPECIES[(index + direction + SPECIES.length) % SPECIES.length]!)
+}
+
+function moveIn(): void {
+  isCodeWrong.value = !props.importBackup(movingCode.value)
 }
 
 function start(): void {
@@ -102,6 +113,13 @@ function start(): void {
       </fieldset>
 
       <button class="button button--main" type="submit">{{ messages.setup.naming.start }}</button>
+      <button v-if="!isMoving" class="adopt__move" type="button" @click="isMoving = true">{{ messages.backup.adoptOpen }}</button>
+      <div v-else class="adopt__moving" :class="{ 'adopt__moving--first': isLikelyMoving }">
+        <strong>{{ messages.backup.adoptOpen }}</strong>
+        <textarea v-model="movingCode" rows="2" spellcheck="false" :placeholder="messages.backup.placeholder" :aria-label="messages.backup.placeholder" @input="isCodeWrong = false" />
+        <button class="button button--small" type="button" :disabled="!movingCode.trim()" @click="moveIn">{{ messages.backup.import }}</button>
+        <p v-if="isCodeWrong" class="adopt__wrong" role="alert">{{ messages.backup.invalid }}</p>
+      </div>
       <small class="adopt__note">{{ messages.setup.localSave }}</small>
     </form>
   </section>

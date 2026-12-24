@@ -283,3 +283,67 @@ test('suggested names follow the language', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.adopt__name input')).toHaveValue('Mochi')
 })
+
+test('the game installs, and opens without a network', async ({ page, context }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: '콩이' })).toBeVisible()
+  test.skip((await page.request.get('/_nuxt/@vite/client')).ok(), 'the dev server has no service worker')
+
+  const manifest = await page.evaluate(async () => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!
+    return await (await fetch(link.href)).json() as { icons: { src: string }[], start_url: string }
+  })
+  for (const { src } of manifest.icons) expect((await page.request.get(src)).status(), src).toBe(200)
+
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+  // The second visit goes through the service worker, which keeps what it sees.
+  await page.reload()
+  await expect(page.locator('.world--live')).toBeVisible({ timeout: 30_000 })
+  await context.setOffline(true)
+  await page.goto(manifest.start_url)
+  await expect(page.getByRole('heading', { name: '콩이' })).toBeVisible()
+  await expect(page.locator('.care')).toHaveCount(4)
+})
+
+test('a friend raised elsewhere can move in on the first screen', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  await page.getByText('다른 브라우저로 옮기기').click()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as unknown as { copied: string }).copied = text } } })
+  })
+  await page.getByRole('button', { name: '백업 코드 복사' }).click()
+  const code = await page.evaluate(() => (window as unknown as { copied: string }).copied)
+  await page.evaluate(() => localStorage.removeItem('tab-pet:state'))
+  await page.reload()
+
+  await page.getByRole('button', { name: '키우던 친구가 있어요' }).click()
+  const field = page.getByPlaceholder('백업 코드 붙여넣기')
+  await field.fill('아무 말')
+  await page.getByRole('button', { name: '이 친구 데려오기' }).click()
+  await expect(page.getByText('코드가 맞지 않아요')).toBeVisible()
+  await field.fill(code)
+  await page.getByRole('button', { name: '이 친구 데려오기' }).click()
+  await expect(page.getByRole('heading', { name: '콩이' })).toBeVisible()
+})
+
+test('a phone that can install the game is offered it once', async ({ page }) => {
+  test.skip(test.info().project.name !== 'mobile-chrome', 'phones only')
+  await seedPet(page)
+  await page.goto('/')
+  await expect(page.locator('.care')).toHaveCount(4)
+  await page.evaluate(() => {
+    const event = Object.assign(new Event('beforeinstallprompt'), {
+      prompt: async () => {
+        document.body.dataset.asked = 'yes'
+        return { outcome: 'accepted' }
+      },
+    })
+    window.dispatchEvent(event)
+  })
+  await page.getByRole('button', { name: '홈 화면에 추가' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-asked', 'yes')
+  await expect(page.locator('.pin-tip')).toHaveCount(0)
+})

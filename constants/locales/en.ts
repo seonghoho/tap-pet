@@ -289,6 +289,21 @@ export const en = {
       },
     },
   },
+  install: {
+    title: 'Bring them to your home screen',
+    body: 'Opens in one tap, like an app. No store needed.',
+    action: 'Add to home screen',
+    how: 'Show me how',
+    later: 'Later',
+    steps: {
+      copy: 'First, copy your friend code.',
+      copyAction: 'Copy friend code',
+      copied: 'Copied',
+      add: 'Tap the browser\'s Share button and choose “Add to Home Screen”.',
+      open: 'Open the new Tab Pet, tap “I already have a friend” and paste the code.',
+      note: 'The home screen app has its own storage, so your friend moves over with the code. After that, look after them in the app.',
+    },
+  },
   pinTip: {
     title: 'Pin this tab',
     body: 'Right-click the tab and choose “Pin”. It stays tiny, and a dot shows up when your friend needs you.',
@@ -458,12 +473,20 @@ export const en = {
   notifications: {
     toggle: 'Notify me when they need care',
     hint: 'Only while this tab is open in the background, at most once every 2 hours.',
+    hintPush: 'Works with the game closed: your friend calls when hungry or sleepy, at most once after each visit.',
+    unsupportedApple: 'On iPhone and iPad, notifications only work in the app added to your Home Screen.',
+    tip: {
+      title: 'Want a call when they need you?',
+      body: 'Even with the game closed, your friend can call when hungry or sleepy. Turn it off any time in Settings.',
+      action: 'Notify me',
+    },
     denied: 'Notifications are blocked in this browser. Allow them in site settings to turn this on.',
     unsupported: 'This browser doesn\'t support notifications.',
     disguisedBody: 'You have 1 item to review',
   },
   backup: {
     heading: 'Move to another browser',
+    adoptOpen: 'I already have a friend',
     description: 'Your pet lives only in this browser. Copy the code here and paste it in the other browser.',
     copy: 'Copy backup code',
     copied: 'Copied. Paste it in the other browser.',

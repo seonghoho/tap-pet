@@ -21,6 +21,7 @@
 | 제한 마찰 | 세션당 `care_limit_reached` 비율, 그중 `care_recharge_used` 비율 | |
 | 바이럴 계수 (K) | 공유 1건당 `pet_created(source=invite)` 수 × 활성 사용자당 공유 수 | `share_card_created`, `invite_landed`, `pet_created` |
 | 도전장 전환 | `challenge_landed` → `game_started(source=challenge)` 비율, `game_started` 중 `again` 비율 | |
+| 설치·알림 효과 | `app_opened` 한 사용자의 D7 재방문율을 나머지와 비교 | `app_installed`, `app_opened`, `notifications_toggled` |
 | 구매 전환 | `checkout_started` → `purchase_completed` 비율, 상점 노출 대비 구매율 | `shop_viewed`, `checkout_started`, `purchase_completed` |
 
 ## 첫 주 퍼널
@@ -52,7 +53,10 @@
 | `celebration_shown` | `kind` (`level`/`streak`), `value` | 레벨 업 또는 연속 돌봄 3·7·14·30·50·100일 축하 카드 |
 | `backup_exported` | – | 백업 코드 복사 성공 |
 | `backup_imported` | `ok` | 백업 코드 불러오기 시도 |
-| `pin_tip_dismissed` | – | "이 탭을 고정해두세요" 안내 닫기 |
+| `pin_tip_dismissed` | `tip` (`install`/`notify`/`send`/`pin`) | 홈 화면 설치, 알림, PC로 보내기, 탭 고정 안내를 닫음 (알림은 답한 뒤에도) |
+| `install_prompted` | `result` (`accepted`/`dismissed`) | 브라우저의 설치 창에 답함 (아이폰은 이 창이 없음) |
+| `app_installed` | – | 홈 화면에 설치됨 (아이폰은 알 수 없음) |
+| `app_opened` | `from` (`homescreen`/`push`) | 홈 화면 아이콘이나 알림을 눌러 새로 엶 |
 | `send_to_desktop` | `result` (`shared`/`copied`) | 휴대폰에서 "PC로 링크 보내기" |
 | `pet_patted` | – | 페이지를 연 뒤 처음 펫을 쓰다듬음 (방문당 1회) |
 | `shop_viewed` | `source` (`closet`) | 꾸미기 창(옷 입혀보기 + 상점)을 엶 |
