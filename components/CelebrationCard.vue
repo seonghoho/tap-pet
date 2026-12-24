@@ -2,8 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PetOutfitId, PetSpecies } from '~/types/pet'
 
-// A happy moment (level up, streak milestone) deserves a pause: confetti, the pet
-// cheering, and the one button that matters right then: show a friend.
+// A happy moment (level up, streak milestone): the pet cheers on the island while this
+// card says why, with the one button that matters right then: show a friend.
 
 export type Celebration =
   | { kind: 'level', level: number, unlockNames: string[] }
@@ -48,7 +48,7 @@ const copy = computed(() => {
 const CONFETTI = Array.from({ length: 18 }, (_, i) => ({
   left: `${(i * 37) % 100}%`,
   delay: `${(i % 6) * 90}ms`,
-  color: ['#ff9aa6', '#ffd25e', '#8fc3ea', '#9fd3a8', '#ffb38a'][i % 5],
+  color: ['#ff6f91', '#ffcb2e', '#5cc6ff', '#7ddc86', '#b79cff'][i % 5],
   rotate: `${(i * 47) % 360}deg`,
   round: i % 3 === 0,
 }))
@@ -79,15 +79,7 @@ onBeforeUnmount(() => {
           :style="{ left: piece.left, animationDelay: piece.delay, background: piece.color, rotate: piece.rotate }"
         />
       </div>
-
-      <PetAvatar
-        class="celebration__pet"
-        :species="species"
-        status="excited"
-        theme-id="light"
-        :outfit="outfit"
-        :aria-label="messages.species[species].label"
-      />
+      <img class="celebration__medal" :src="`/ui/${celebration.kind === 'level' ? 'grow' : 'flame'}.webp`" alt="">
 
       <h2 id="celebration-title" class="celebration__title">{{ copy.title }}</h2>
       <p class="celebration__body">{{ copy.body }}</p>
@@ -105,7 +97,7 @@ onBeforeUnmount(() => {
           :label="messages.celebration.share"
           primary
         />
-        <button ref="closeButton" class="text-button celebration__close" type="button" @click="emit('close')">
+        <button ref="closeButton" class="button celebration__close" type="button" @click="emit('close')">
           {{ messages.celebration.close }}
         </button>
       </div>

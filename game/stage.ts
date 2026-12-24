@@ -1,0 +1,499 @@
+// The camera, lights and direction: one canvas that plays the whole game world.
+import {
+  CanvasTexture,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  MathUtils,
+  NeutralToneMapping,
+  PCFSoftShadowMap,
+  PerspectiveCamera,
+  Raycaster,
+  SRGBColorSpace,
+  Scene,
+  Sphere,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+import type { PetAction, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
+import { Particles, createBall, createPillow, createRainCloud, createSnack } from './effects'
+import { furClock, thinFur } from './fur'
+import { PetModel, type Quality } from './pet'
+import { SPECIES } from './species'
+import { World, createPodium, groundHeight } from './world'
+
+export type StageMode = 'adopt' | 'home'
+export type Insets = { top: number, right: number, bottom: number, left: number }
+
+const DAY = { top: '#7ccbff', middle: '#c4ebff', bottom: '#fff4dc' }
+const NIGHT = { top: '#232a63', middle: '#4a4796', bottom: '#8f78c9' }
+
+// What a machine that cannot keep up gives away, one step at a time.
+const LIGHTER = [
+  { ratio: 1, rareShadows: false, pause: 0 },
+  { ratio: 0.75, rareShadows: false, pause: 0 },
+  // No usable graphics card: a slower, softer picture, but buttons answer at once.
+  { ratio: 0.5, rareShadows: true, pause: 0.08 },
+]
+
+export function supportsWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas')
+
+    return Boolean(canvas.getContext('webgl2'))
+  } catch {
+    return false
+  }
+}
+
+// Software renderers and small phones get a lighter coat from the start.
+export function detectQuality(gl: WebGLRenderingContext | WebGL2RenderingContext): Quality {
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const name = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : ''
+  if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 'low'
+  if (window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4) return 'medium'
+
+  return 'high'
+}
+
+export function lightScene(scene: Scene, shadowSize = 1024): { sky: HemisphereLight, sun: DirectionalLight } {
+  const sky = new HemisphereLight('#ffffff', '#ffe6dc', 2.75)
+  const sun = new DirectionalLight('#fff4e6', 2.1)
+  sun.position.set(-3.5, 7, 6)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(shadowSize, shadowSize)
+  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 20 })
+  sun.shadow.radius = 5
+  sun.shadow.normalBias = 0.05
+  scene.add(sky, sun)
+
+  return { sky, sun }
+}
+
+export class GameStage {
+  private readonly renderer: WebGLRenderer
+  private readonly scene = new Scene()
+  private readonly camera = new PerspectiveCamera(26, 1, 0.1, 80)
+  private readonly lights: ReturnType<typeof lightScene>
+  private readonly quality: Quality
+  private readonly particles = new Particles()
+  private readonly spot = new Group()
+  private readonly ball = createBall()
+  private readonly cloud = createRainCloud()
+  private readonly pillow = createPillow()
+  private readonly podium: ReturnType<typeof createPodium>
+  private snack: Group | null = null
+  private world: World | null = null
+  private pet: PetModel | null = null
+
+  private mode: StageMode = 'home'
+  private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
+  private mood: PetStatus = 'happy'
+  private action: PetAction | null = null
+  private actionTime = 0
+  private pettedUntil = 0
+  private cheerUntil = 0
+  private night = false
+  private still = false
+  private sparkle = false
+  private outfit: PetOutfitId | null = null
+  private unlocks: ReadonlySet<PetLevelUnlockId> = new Set()
+  private name = ''
+
+  private time = 0
+  private last = 0
+  private frame = 0
+  private slowTime = 0
+  private step = 0
+  private drawn = 0
+  // Least time between two drawn frames, in seconds.
+  private pause = 0
+  private thinned = false
+  private entrance = 1
+  private orbit = 0
+  private orbitTarget = 0
+  private spin = 0
+  private readonly look = new Vector2()
+  private readonly walkTo = new Vector2()
+  private facing = 0
+  private nextWalk = 3
+  private readonly drops = { next: 0 }
+  private backdropKey = ''
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
+    this.quality = detectQuality(this.renderer.getContext())
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'low' ? 1 : 2))
+    this.renderer.toneMapping = NeutralToneMapping
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = PCFSoftShadowMap
+    if (this.quality === 'low') this.lighten()
+    this.lights = lightScene(this.scene, this.quality === 'high' ? 2048 : 1024)
+    this.podium = createPodium(this.quality)
+    this.podium.root.visible = false
+    this.spot.add(this.ball, this.cloud, this.pillow)
+    this.ball.visible = this.cloud.visible = this.pillow.visible = false
+    this.scene.add(this.podium.root, this.spot, this.particles.root)
+    this.resize()
+  }
+
+  start(): void {
+    if (this.frame) return
+    this.last = performance.now()
+    const loop = (now: number) => {
+      this.frame = requestAnimationFrame(loop)
+      const elapsed = (now - this.last) / 1000
+      if (elapsed < this.pause) return
+      this.last = now
+      this.watchSpeed(elapsed)
+      // The first frame's timestamp can predate start(); time must never run backwards.
+      this.tick(Math.min(Math.max(elapsed, 0), 0.05))
+    }
+    this.frame = requestAnimationFrame(loop)
+  }
+
+  dispose(): void {
+    cancelAnimationFrame(this.frame)
+    this.frame = 0
+    this.pet?.dispose()
+    this.renderer.dispose()
+  }
+
+  setMode(mode: StageMode): void {
+    this.mode = mode
+    if (mode === 'home' && !this.world) {
+      this.world = new World(this.quality)
+      this.world.setUnlocks(this.unlocks)
+      this.world.setNight(this.night)
+      this.world.setSignName(this.name)
+      this.scene.add(this.world.root)
+    }
+    if (this.world) this.world.root.visible = mode === 'home'
+    this.podium.root.visible = mode === 'adopt'
+    this.spot.position.set(0, 0, mode === 'home' ? 0.5 : 0)
+    this.walkTo.set(0, 0.5)
+    this.orbit = this.orbitTarget = this.spin = 0
+    this.paintBackdrop()
+  }
+
+  setPet(species: PetSpecies): void {
+    if (this.pet?.species === species) return
+    this.pet?.dispose()
+    this.pet = new PetModel(species, this.quality)
+    this.pet.wear(this.outfit)
+    if (this.thinned) thinFur(this.pet.root, 8)
+    this.spot.add(this.pet.root)
+    this.snack?.removeFromParent()
+    this.snack = createSnack(species)
+    this.snack.visible = false
+    this.spot.add(this.snack)
+    this.entrance = this.still ? 1 : 0
+    this.paintBackdrop()
+  }
+
+  setOutfit(outfit: PetOutfitId | null): void {
+    if (this.outfit === outfit) return
+    this.outfit = outfit
+    this.pet?.wear(outfit)
+    this.pet?.poke(0.8)
+  }
+
+  setMood(mood: PetStatus): void {
+    this.mood = mood
+  }
+
+  setAction(action: PetAction | null): void {
+    if (action === this.action) return
+    this.action = action
+    this.actionTime = 0
+    this.drops.next = 0
+    if (action) this.pet?.poke(0.7)
+  }
+
+  setNight(night: boolean): void {
+    this.night = night
+    this.lights.sky.intensity = night ? 2.0 : 2.75
+    this.lights.sky.color.set(night ? '#d9d6ff' : '#ffffff')
+    this.lights.sky.groundColor.set(night ? '#b79ccf' : '#ffe6dc')
+    this.lights.sun.intensity = night ? 1.0 : 2.1
+    this.lights.sun.color.set(night ? '#ffe9d9' : '#fff4e6')
+    this.world?.setNight(night)
+    this.paintBackdrop()
+  }
+
+  setHome(name: string, unlocks: ReadonlySet<PetLevelUnlockId>): void {
+    this.unlocks = unlocks
+    this.sparkle = unlocks.has('habitat-reaction-spark')
+    this.world?.setUnlocks(unlocks)
+    if (name !== this.name) {
+      this.name = name
+      this.world?.setSignName(name)
+    }
+  }
+
+  setStill(still: boolean): void {
+    this.still = still
+  }
+
+  setInsets(insets: Insets): void {
+    this.insets = insets
+    this.resize()
+  }
+
+  // A stroke on the head: a squish, joy, hearts.
+  stroke(): void {
+    this.pettedUntil = this.time + 1.5
+    this.pet?.poke(1)
+    this.particles.emit('heart', 5, this.above(-0.1), 0.6)
+  }
+
+  cheer(seconds = 2.4): void {
+    this.cheerUntil = this.time + seconds
+    this.particles.emit('star', 18, this.above(-0.4), 0.9)
+  }
+
+  // Care landed: a small burst that matches what was done.
+  celebrateCare(): void {
+    this.particles.emit('heart', 4, this.above(-0.1), 0.6)
+    if (this.sparkle) this.particles.emit('star', 12, this.above(-0.5), 0.9)
+    this.pet?.poke(1)
+  }
+
+  lookAt(clientX: number, clientY: number): void {
+    const head = this.headOnScreen()
+    const rect = this.canvas.getBoundingClientRect()
+    this.look.set(
+      MathUtils.clamp((clientX - head.x) / (rect.width * 0.4), -1, 1),
+      MathUtils.clamp((head.y + 60 - clientY) / (rect.height * 0.4), -1, 1),
+    )
+  }
+
+  // Sideways drag: spins the friend on the podium, or walks the camera around the island.
+  drag(dx: number): void {
+    if (this.mode === 'adopt') this.spin += dx * 0.011
+    else this.orbitTarget = MathUtils.clamp(this.orbitTarget - dx * 0.006, -0.75, 0.75)
+  }
+
+  hits(clientX: number, clientY: number): boolean {
+    if (!this.pet) return false
+    const rect = this.canvas.getBoundingClientRect()
+    const ray = new Raycaster()
+    ray.setFromCamera(new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2), this.camera)
+    const centre = this.spot.position
+
+    return ray.ray.intersectsSphere(new Sphere(new Vector3(centre.x, centre.y + 1.5, centre.z), 1.05))
+      || ray.ray.intersectsSphere(new Sphere(new Vector3(centre.x, centre.y + 0.5, centre.z), 0.65))
+  }
+
+  // Where speech bubbles point: just over the crown, in CSS pixels.
+  headOnScreen(): { x: number, y: number } {
+    const rect = this.canvas.getBoundingClientRect()
+    const point = new Vector3(this.spot.position.x, this.spot.position.y + 2.45, this.spot.position.z).project(this.camera)
+
+    return { x: rect.left + ((point.x + 1) / 2) * rect.width, y: rect.top + ((1 - point.y) / 2) * rect.height }
+  }
+
+  resize(): void {
+    const width = this.canvas.clientWidth || window.innerWidth
+    const height = this.canvas.clientHeight || window.innerHeight
+    this.renderer.setSize(width, height, false)
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+  }
+
+  tick(dt: number): void {
+    this.time += dt
+    furClock.value = this.still ? 0 : this.time
+    this.entrance = Math.min(1, this.entrance + dt * 1.8)
+    this.walk(dt)
+    this.direct(dt)
+    this.frameShot(dt)
+    this.world?.update(this.still ? 0 : dt, this.still ? 0 : this.time)
+    this.particles.update(dt)
+    this.drawn += 1
+    if (this.drawn % 3 === 0) this.renderer.shadowMap.needsUpdate = true
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  private above(offset = 0): { x: number, y: number, z: number } {
+    const { x, y, z } = this.spot.position
+
+    return { x, y: y + 2.3 + offset, z: z + 0.5 }
+  }
+
+  // Strolls around the lawn when nothing else is going on.
+  private walk(dt: number): void {
+    if (this.mode === 'adopt') {
+      this.spot.position.y = 0
+      this.facing = this.spin
+      this.spot.rotation.y = MathUtils.damp(this.spot.rotation.y, this.spin, 10, dt)
+      this.pet?.update(dt, this.time, {
+        mood: this.mood,
+        action: this.action,
+        walk: 0,
+        look: this.look,
+        petted: this.time < this.pettedUntil,
+        cheering: this.time < this.cheerUntil,
+        still: this.still,
+      })
+      return
+    }
+
+    const calm = !this.action && this.time > this.pettedUntil && this.time > this.cheerUntil && !this.still
+    const strolls = this.mood === 'fine' || this.mood === 'happy' || this.mood === 'excited'
+    if (calm && strolls && this.time > this.nextWalk) {
+      const angle = Math.random() * Math.PI * 2
+      const reach = Math.sqrt(Math.random())
+      this.walkTo.set(Math.cos(angle) * reach * 0.95, 0.25 + Math.sin(angle) * reach * 0.75)
+      this.nextWalk = this.time + 5 + Math.random() * 6
+    }
+    const { position } = this.spot
+    const dx = this.walkTo.x - position.x
+    const dz = this.walkTo.y - position.z
+    const distance = Math.hypot(dx, dz)
+    const moving = calm && distance > 0.05
+    if (moving) {
+      const step = Math.min(distance, dt * 0.62)
+      position.x += (dx / distance) * step
+      position.z += (dz / distance) * step
+    }
+    position.y = groundHeight(position.x, position.z) + 0.05
+    // Walks at an angle, always coming back to face you.
+    const heading = moving ? MathUtils.clamp(Math.atan2(dx, dz), -1.15, 1.15) : this.orbit * 0.8
+    this.facing = MathUtils.damp(this.facing, heading, 7, dt)
+    this.spot.rotation.y = this.facing
+
+    this.pet?.update(dt, this.time, {
+      mood: this.mood,
+      action: this.action,
+      walk: moving ? 1 : 0,
+      look: moving ? { x: 0, y: 0 } : this.look,
+      petted: this.time < this.pettedUntil,
+      cheering: this.time < this.cheerUntil,
+      still: this.still,
+    })
+  }
+
+  // Props and particles for whatever is happening now.
+  private direct(dt: number): void {
+    this.actionTime += dt
+    const t = this.actionTime
+    const { action } = this
+    const every = (seconds: number, run: () => void) => {
+      if (this.time < this.drops.next) return
+      this.drops.next = this.time + seconds
+      run()
+    }
+
+    this.pillow.visible = action === 'sleep' || (this.mode === 'home' && this.mood === 'sleepy' && !action && this.time > this.pettedUntil)
+    this.cloud.visible = action === 'wash'
+    this.ball.visible = action === 'play'
+    if (this.snack) {
+      this.snack.visible = action === 'feed'
+      this.snack.position.set(0, 0.97, 1.05)
+      this.snack.scale.setScalar(Math.max(0.25, 1.15 - t * 0.5))
+      this.snack.rotation.z = Math.sin(t * 13) * 0.12
+    }
+
+    if (this.pet) {
+      const pop = 1 - (1 - this.entrance) ** 3
+      this.pet.root.scale.setScalar(0.6 + 0.4 * pop + Math.sin(this.entrance * Math.PI) * 0.08)
+      this.pet.root.position.y = this.pillow.visible ? 0.14 : (1 - pop) * 1.2
+    }
+
+    if (action === 'feed') every(0.16, () => this.particles.emit('crumb', 2, { ...this.above(-1.3), z: this.spot.position.z + 1.05 }, 0.12))
+    if (action === 'play') {
+      this.ball.position.set(Math.sin(t * 3.2) * 1.15, 0.3 + Math.abs(Math.sin(t * 6.4 + 1.57)) * 2.5, 0.75)
+      this.ball.rotation.set(t * 5, 0, t * 4)
+      every(0.35, () => this.particles.emit('note', 1, this.above(-0.3), 1.1))
+    }
+    if (action === 'wash') {
+      this.cloud.position.set(Math.sin(t * 2.4) * 0.12, 2.75 + Math.sin(t * 5) * 0.03, 0.25)
+      this.cloud.scale.setScalar(Math.min(1, t * 5))
+      every(0.07, () => {
+        this.particles.emit('drop', 2, this.above(0.2), 0.5)
+        this.particles.emit('bubble', 1, this.above(-1.2), 1)
+      })
+    }
+    if (this.pillow.visible) every(action ? 0.4 : 1.1, () => this.particles.emit('zzz', 1, { ...this.above(-0.25), x: this.spot.position.x + 0.75 }, 0.12))
+    if (this.mode === 'home' && this.mood === 'excited' && !action && !this.still) every(0.9, () => this.particles.emit('star', 1, this.above(-0.6), 1))
+    if (this.mode === 'home' && this.mood === 'dirty' && !action && !this.still) every(0.9, () => this.particles.emit('crumb', 1, this.above(-1), 0.9))
+  }
+
+  // Keeps the pet centred in the part of the screen the HUD leaves free.
+  private frameShot(dt: number): void {
+    const width = this.canvas.clientWidth || 1
+    const height = this.canvas.clientHeight || 1
+    const free = {
+      width: Math.max(120, width - this.insets.left - this.insets.right),
+      height: Math.max(120, height - this.insets.top - this.insets.bottom),
+    }
+    this.orbit = MathUtils.damp(this.orbit, this.orbitTarget, 6, dt)
+    const wanted = this.mode === 'adopt' ? { width: 3.0, height: 3.5 } : { width: 3.7, height: 4.4 }
+    const perUnit = 2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2))
+    const distance = Math.max((wanted.height * height) / free.height, (wanted.width * height) / free.width) / perUnit
+    const target = this.mode === 'adopt'
+      ? new Vector3(0, 1.12, 0)
+      : new Vector3(this.spot.position.x * 0.35, 1.2, this.spot.position.z * 0.35)
+    const pitch = this.mode === 'adopt' ? 0.1 : 0.2
+    this.camera.position.set(
+      target.x + Math.sin(this.orbit) * Math.cos(pitch) * distance,
+      target.y + Math.sin(pitch) * distance,
+      target.z + Math.cos(this.orbit) * Math.cos(pitch) * distance,
+    )
+    this.camera.lookAt(target)
+    this.camera.setViewOffset(
+      width,
+      height,
+      (this.insets.right - this.insets.left) / 2,
+      (this.insets.bottom - this.insets.top) / 2,
+      width,
+      height,
+    )
+  }
+
+  private paintBackdrop(): void {
+    const colors: { top: string, middle?: string, bottom: string } = this.mode === 'adopt' && this.pet ? SPECIES[this.pet.species].sky : this.night ? NIGHT : DAY
+    if (this.mode === 'adopt' && this.pet) this.podium.tint(SPECIES[this.pet.species].sky.ground)
+    const key = colors.top + colors.bottom
+    if (key === this.backdropKey) return
+    this.backdropKey = key
+    const canvas = document.createElement('canvas')
+    canvas.width = 4
+    canvas.height = 256
+    const context = canvas.getContext('2d')!
+    const fill = context.createLinearGradient(0, 0, 0, 256)
+    fill.addColorStop(0, colors.top)
+    if (colors.middle) fill.addColorStop(0.45, colors.middle)
+    fill.addColorStop(0.85, colors.bottom)
+    context.fillStyle = fill
+    context.fillRect(0, 0, 4, 256)
+    const texture = new CanvasTexture(canvas)
+    texture.colorSpace = SRGBColorSpace
+    if (this.scene.background instanceof CanvasTexture) this.scene.background.dispose()
+    this.scene.background = texture
+  }
+
+  // Keeps slow machines responsive: each step trades looks for speed, until frames keep up.
+  private watchSpeed(elapsed: number): void {
+    // A long gap is a hidden tab waking up, not a slow frame.
+    if (elapsed > 1 || this.step >= LIGHTER.length) return
+    this.slowTime = elapsed > 0.034 ? this.slowTime + elapsed : Math.max(0, this.slowTime - elapsed)
+    if (this.slowTime > 1.2) this.lighten()
+  }
+
+  private lighten(): void {
+    const next = LIGHTER[this.step]!
+    this.step += 1
+    this.slowTime = 0
+    if (!this.thinned) {
+      this.thinned = true
+      thinFur(this.scene, 8)
+    }
+    this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), next.ratio))
+    if (next.rareShadows) this.renderer.shadowMap.autoUpdate = false
+    this.pause = next.pause
+    this.resize()
+  }
+}

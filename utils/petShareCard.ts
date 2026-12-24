@@ -1,6 +1,4 @@
 import type { PetOutfitId, PetSpecies } from '~/types/pet'
-import { PET_ART_PALETTES, renderPetArtSvg } from '~/utils/petArt'
-import { svgToDataUrl } from '~/utils/tabPresentation'
 
 export const SHARE_CARD_WIDTH = 1080
 export const SHARE_CARD_HEIGHT = 1350
@@ -16,11 +14,11 @@ export type ShareCardInput = {
   link?: string
 }
 
-const INK = '#2a2420'
-const MUTED = '#7a7068'
+const INK = '#4b2f4f'
 const FONT = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif'
+const DISPLAY = `"Bagel Fat One", "Mochiy Pop One", ${FONT}`
 
-// Draws a portrait card (feed/story friendly) with the pet in its excited pose.
+// Draws a portrait card (feed/story friendly): the 3D friend cheering on its hill.
 export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = SHARE_CARD_WIDTH
@@ -28,46 +26,54 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Canvas is not available.')
 
-  await document.fonts?.ready
-  const palette = PET_ART_PALETTES[input.species]
+  const [{ renderPortrait }, { SPECIES }] = await Promise.all([
+    import('~/game/portrait'),
+    import('~/game/species'),
+    document.fonts?.ready,
+  ])
+  const { sky } = SPECIES[input.species]
+  const middle = SHARE_CARD_WIDTH / 2
 
-  context.fillStyle = palette.tile
+  const fill = context.createLinearGradient(0, 0, 0, SHARE_CARD_HEIGHT)
+  fill.addColorStop(0, sky.top)
+  fill.addColorStop(0.7, sky.bottom)
+  context.fillStyle = fill
   context.fillRect(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT)
-
-  context.fillStyle = '#fffdf9'
-  roundRect(context, 60, 60, SHARE_CARD_WIDTH - 120, SHARE_CARD_HEIGHT - 120, 64)
+  context.fillStyle = '#a4dc78'
+  context.beginPath()
+  context.ellipse(middle, 1130, 900, 330, 0, 0, Math.PI * 2)
   context.fill()
 
-  const pet = await loadImage(
-    svgToDataUrl(renderPetArtSvg({ species: input.species, status: 'excited', idPrefix: 'share-card', outfit: input.outfit })),
-  )
-  context.drawImage(pet, (SHARE_CARD_WIDTH - 640) / 2, 120, 640, 640)
+  const pet = await loadImage(renderPortrait({ species: input.species, status: 'excited', cheering: true, outfit: input.outfit, size: 860 }))
+  context.drawImage(pet, middle - 430, 60, 860, 860)
+
+  context.fillStyle = '#fffdf8'
+  roundRect(context, 80, 900, SHARE_CARD_WIDTH - 160, 370, 72)
+  context.fill()
 
   context.textAlign = 'center'
-  context.fillStyle = INK
-  context.font = `800 104px ${FONT}`
-  context.fillText(input.name, SHARE_CARD_WIDTH / 2, 880, SHARE_CARD_WIDTH - 200)
-
-  context.fillStyle = MUTED
-  context.font = `500 40px ${FONT}`
-  context.fillText(input.subtitle, SHARE_CARD_WIDTH / 2, 952, SHARE_CARD_WIDTH - 200)
-
-  context.font = `700 44px ${FONT}`
-  const pillWidth = Math.min(SHARE_CARD_WIDTH - 200, context.measureText(input.highlight).width + 96)
-  context.fillStyle = '#ff6b4a'
-  roundRect(context, (SHARE_CARD_WIDTH - pillWidth) / 2, 1010, pillWidth, 92, 46)
+  context.font = `400 40px ${DISPLAY}`
+  const pillWidth = Math.min(SHARE_CARD_WIDTH - 260, context.measureText(input.highlight).width + 88)
+  context.fillStyle = '#ffcb2e'
+  roundRect(context, middle - pillWidth / 2, 856, pillWidth, 88, 44)
   context.fill()
-  context.fillStyle = '#ffffff'
-  context.fillText(input.highlight, SHARE_CARD_WIDTH / 2, 1072, SHARE_CARD_WIDTH - 240)
+  context.fillStyle = INK
+  context.fillText(input.highlight, middle, 915, SHARE_CARD_WIDTH - 300)
 
-  context.fillStyle = MUTED
-  context.font = `500 34px ${FONT}`
-  context.fillText(input.footer, SHARE_CARD_WIDTH / 2, input.link ? 1176 : 1200, SHARE_CARD_WIDTH - 200)
+  context.font = `400 108px ${DISPLAY}`
+  context.fillText(input.name, middle, 1062, SHARE_CARD_WIDTH - 260)
+
+  context.font = `600 38px ${FONT}`
+  context.fillStyle = '#7d6480'
+  context.fillText(input.subtitle, middle, 1126, SHARE_CARD_WIDTH - 260)
+
+  context.font = `600 32px ${FONT}`
+  context.fillText(input.footer, middle, input.link ? 1188 : 1206, SHARE_CARD_WIDTH - 260)
 
   if (input.link) {
-    context.fillStyle = '#ff6b4a'
-    context.font = `700 38px ${FONT}`
-    context.fillText(input.link, SHARE_CARD_WIDTH / 2, 1232, SHARE_CARD_WIDTH - 200)
+    context.fillStyle = '#e0406b'
+    context.font = `700 36px ${FONT}`
+    context.fillText(input.link, middle, 1236, SHARE_CARD_WIDTH - 260)
   }
 
   return new Promise((resolve, reject) => {

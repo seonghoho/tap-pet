@@ -1,0 +1,45 @@
+import type { Page } from '@playwright/test'
+
+type Seed = {
+  hoursAway?: number
+  careUsed?: number
+  recharged?: boolean
+  level?: number
+  exp?: number
+}
+
+// Starts the page with a pet that already lives here.
+export async function seedPet(page: Page, seed: Seed = {}): Promise<void> {
+  await page.addInitScript((input) => {
+    if (sessionStorage.getItem('e2e-seeded')) return
+    sessionStorage.setItem('e2e-seeded', '1')
+    const now = Date.now()
+    const then = now - (input.hoursAway ?? 0) * 3_600_000
+    const date = new Date(now)
+    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+    localStorage.setItem('tab-pet:locale', 'ko')
+    localStorage.setItem('tab-pet:pin-tip-dismissed', '1')
+    localStorage.setItem('tab-pet:state', JSON.stringify({
+      version: 4,
+      species: 'hamster',
+      name: '콩이',
+      stats: { fullness: 40, energy: 70, cleanliness: 66 },
+      growth: { level: input.level ?? 2, exp: input.exp ?? 30, affinityExp: 20 },
+      settings: {
+        titleMode: 'disguise',
+        titleVisibility: 'inactive-only',
+        disguiseTitleId: 'project-dashboard',
+        customDisguiseTitle: '',
+        titleAnimationEnabled: false,
+        themeId: 'light',
+      },
+      actionLimit: { windowStartedAt: then, used: input.careUsed ?? 2, bonusUses: 0 },
+      dailyGoal: { dateKey, goalId: 'recommended-care', progress: 0, completedAt: null, claimedAt: null },
+      personality: { personality: null, earlyActionCounts: { feed: 1, play: 1, sleep: 0, wash: 0 }, assignedAt: null },
+      streak: { current: 1, best: 5, lastCareDateKey: dateKey },
+      lastUpdatedAt: then,
+      lastPlayedAt: then,
+    }))
+  }, seed)
+}

@@ -1,151 +1,158 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { seedPet } from './seed'
 
-const STORAGE_KEY = 'tab-pet:state'
-const LOCALE_KEY = 'tab-pet:locale'
+async function adopt(page: Page): Promise<void> {
+  await page.goto('/')
+  await page.getByRole('radio', { name: /고양이/ }).click()
+  await page.getByRole('button', { name: '같이 살기 시작' }).click()
+  await expect(page.locator('.care--feed')).toBeVisible()
+}
 
 test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tab-pet:locale', 'ko'))
+})
+
+test('first visit offers all six friends', async ({ page }) => {
   await page.goto('/')
-  await page.evaluate(
-    ({ storageKey, localeKey }) => {
-      window.localStorage.removeItem(storageKey)
-      window.localStorage.setItem(localeKey, 'ko')
-    },
-    { storageKey: STORAGE_KEY, localeKey: LOCALE_KEY },
-  )
+
+  await expect(page.getByRole('radio')).toHaveCount(6)
+  await expect(page.getByRole('button', { name: '같이 살기 시작' })).toBeVisible()
+})
+
+test('the 3D world draws the pet', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await expect(page.locator('.world--live')).toBeVisible({ timeout: 20_000 })
+
+  // A blank or single-colour canvas means the scene failed to render.
+  const png = await page.locator('.world__canvas').screenshot()
+  const colors = await page.evaluate(async (base64) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${base64}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const context = canvas.getContext('2d')!
+    context.drawImage(image, 0, 0, 64, 64)
+    const { data } = context.getImageData(0, 0, 64, 64)
+    const seen = new Set<string>()
+    for (let i = 0; i < data.length; i += 4) seen.add(`${data[i]! >> 4},${data[i + 1]! >> 4},${data[i + 2]! >> 4}`)
+
+    return seen.size
+  }, png.toString('base64'))
+  expect(colors).toBeGreaterThan(40)
+})
+
+test('without WebGL the game still works with a still picture', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
+      return type.startsWith('webgl') ? null : (original as (...args: unknown[]) => unknown).call(this, type, ...rest)
+    } as typeof original
+  })
+  await seedPet(page)
+  await page.goto('/')
+
+  await expect(page.locator('.world__still')).toBeVisible()
+  await page.locator('.care--sleep').click()
+  await expect(page.locator('.dock__left')).toContainText('7/10')
+})
+
+test('adopting a pet opens its home, and it is still there after a reload', async ({ page }) => {
+  await adopt(page)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('몽이')
+  await expect(page.locator('.care')).toHaveCount(4)
+
   await page.reload()
+  await expect(page.locator('.care--feed')).toBeVisible()
 })
 
-test('first load shows the species selection screen', async ({ page }) => {
+test('a corrupted save falls back to adoption', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tab-pet:state', '{not really json'))
   await page.goto('/')
 
-  await expect(page.getByRole('button', { name: /고양이/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /강아지/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: /고슴도치/ })).toBeVisible()
-})
-
-test('selecting a species reveals the care panel', async ({ page }) => {
-  await page.goto('/')
-
-  await page.getByRole('button', { name: /고양이/ }).first().click()
-  await page.getByRole('button', { name: '같이 살기 시작' }).click()
-
-  await expect(page.getByRole('button', { name: /먹이|밥/ })).toBeVisible()
-  await expect(page.locator('.pet-status').getByText('배부름', { exact: true })).toBeVisible()
-})
-
-test('reload restores the selected species', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: /고양이/ }).first().click()
-  await page.getByRole('button', { name: '같이 살기 시작' }).click()
-  await expect(page.getByRole('button', { name: /먹이|밥/ })).toBeVisible()
-
-  await page.reload()
-
-  await expect(page.getByRole('button', { name: /먹이|밥/ })).toBeVisible()
-})
-
-test('a corrupted localStorage payload falls back to species selection', async ({ page }) => {
-  await page.addInitScript(
-    ({ storageKey }) => {
-      window.localStorage.setItem(storageKey, '{not really json')
-    },
-    { storageKey: STORAGE_KEY },
-  )
-
-  await page.goto('/')
-
-  await expect(page.getByRole('button', { name: /고양이/ })).toBeVisible()
+  await expect(page.getByRole('radio', { name: /고양이/ })).toBeVisible()
 })
 
 test('document.title is non-empty after the app mounts', async ({ page }) => {
   await page.goto('/')
-
   await expect.poll(async () => (await page.title()).length).toBeGreaterThan(0)
 })
 
-test('no horizontal overflow on a narrow mobile viewport', async ({ page }) => {
-  test.skip(test.info().project.name !== 'mobile-chrome', 'mobile-only check')
-
-  await page.goto('/')
-
-  const overflow = await page.evaluate(() => {
-    return document.documentElement.scrollWidth - document.documentElement.clientWidth
-  })
-
-  expect(overflow).toBeLessThanOrEqual(1)
-})
-
 test('returning after absence shows a return report', async ({ page }) => {
-  const staleTimestamp = Date.now() - 1000 * 60 * 60 * 3
-
-  await page.addInitScript(
-    ({ storageKey, localeKey, staleTimestamp }) => {
-      const date = new Date()
-      const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-
-      window.localStorage.setItem(localeKey, 'ko')
-      window.localStorage.setItem(
-        storageKey,
-        JSON.stringify({
-          version: 3,
-          species: 'cat',
-          name: '몽이',
-          stats: {
-            fullness: 35,
-            energy: 70,
-            cleanliness: 70,
-          },
-          growth: {
-            level: 1,
-            exp: 0,
-            affinityExp: 0,
-          },
-          settings: {
-            titleMode: 'status',
-            titleVisibility: 'inactive-only',
-            disguiseTitleId: 'project-dashboard',
-            customDisguiseTitle: '',
-            titleAnimationEnabled: false,
-            themeId: 'system',
-          },
-          actionLimit: {
-            windowStartedAt: staleTimestamp,
-            used: 0,
-            bonusUses: 0,
-          },
-          dailyGoal: {
-            dateKey,
-            goalId: 'recommended-care',
-            progress: 0,
-            completedAt: null,
-            claimedAt: null,
-          },
-          lastUpdatedAt: staleTimestamp,
-          lastPlayedAt: staleTimestamp,
-        }),
-      )
-    },
-    { storageKey: STORAGE_KEY, localeKey: LOCALE_KEY, staleTimestamp },
-  )
-
+  await seedPet(page, { hoursAway: 3 })
   await page.goto('/')
 
   const report = page.locator('.return-report')
-  await expect(report).toBeVisible()
   await expect(report).toContainText('몇 시간 자리 비운 사이')
-  await expect(report).toContainText('몽이')
+  await expect(report).toContainText('콩이')
 })
 
-test('completing recommended care completes the daily goal and claims reward', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: /고양이/ }).first().click()
-  await page.getByRole('button', { name: '같이 살기 시작' }).click()
+test('recommended care completes the daily goal and the reward can be claimed once', async ({ page }) => {
+  await adopt(page)
+  await page.locator('.care--recommended').click()
+  await expect(page.locator('.rail__item--alert')).toBeVisible({ timeout: 8000 })
 
-  await expect(page.getByText('오늘의 목표')).toBeVisible()
-
-  await page.locator('.action-button--recommended').click()
-  await expect(page.getByText('오늘 목표 달성!')).toBeVisible({ timeout: 6000 })
-
+  await page.getByRole('button', { name: '오늘 목표' }).click()
   await page.getByRole('button', { name: '보상 받기' }).click()
   await expect(page.getByText('오늘 보상은 받았어요. 내일 또 만나요.')).toBeVisible()
+  await expect(page.getByRole('button', { name: '보상 받기' })).toHaveCount(0)
+})
+
+test('only one care runs at a time', async ({ page }) => {
+  await adopt(page)
+  await page.locator('.care--feed').click()
+
+  // Read in one go: the care itself only lasts a moment.
+  const dock = await page.evaluate(() => ({
+    active: document.querySelectorAll('.care--active').length,
+    disabled: document.querySelectorAll('.care:disabled').length,
+    recommended: document.querySelectorAll('.care--recommended').length,
+  }))
+  expect(dock).toEqual({ active: 1, disabled: 4, recommended: 0 })
+})
+
+test('when care runs out the pet rests, and one recharge brings it back', async ({ page }) => {
+  await seedPet(page, { careUsed: 10 })
+  await page.goto('/')
+
+  await expect(page.locator('.dock__rest')).toBeVisible()
+  await expect(page.locator('.care--feed')).toBeDisabled()
+  await page.locator('.dock__rest button').click()
+  await expect(page.locator('.dock__rest')).toHaveCount(0)
+  await expect(page.locator('.care--feed')).toBeEnabled()
+})
+
+test('levelling up shows a celebration card', async ({ page }) => {
+  await seedPet(page, { level: 1, exp: 99 })
+  await page.goto('/')
+  await page.locator('.care--feed').click()
+
+  const card = page.locator('.celebration')
+  await expect(card).toBeVisible({ timeout: 8000 })
+  await expect(card).toContainText('2')
+  await page.locator('.celebration__close').click()
+  await expect(card).toHaveCount(0)
+})
+
+test('outfits can be tried on for free, but only an owned one is saved', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: '꾸미기' }).click()
+  const hat = page.locator('.closet__item').nth(1)
+  await hat.click()
+  await expect(page.locator('.closet__hint')).toBeVisible()
+
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:state')!).settings.outfit ?? null)
+  expect(saved).toBeNull()
+})
+
+test('the pet can be renamed in settings', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: '설정' }).click()
+  const name = page.locator('.sheet input').first()
+  await name.fill('모찌')
+  await name.blur()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('모찌')
 })

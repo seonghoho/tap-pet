@@ -13,12 +13,10 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="locale-switcher" :aria-label="label">
+  <div class="switch" role="group" :aria-label="label">
     <button
       v-for="option in LOCALE_OPTIONS"
       :key="option.id"
-      class="locale-button"
-      :class="{ 'locale-button--active': selectedLocale === option.id }"
       type="button"
       :aria-label="`${label}: ${option.label}`"
       :aria-pressed="selectedLocale === option.id"

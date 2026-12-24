@@ -1,6 +1,21 @@
 # Tab Pet
 
-Tab Pet is a Nuxt 3 MVP that turns the browser tab title and favicon into a small pet interface.
+Tab Pet is a small game about a 3D friend who lives in a browser tab. The pet has its own
+island on the page, and the tab title and icon tell you when it needs something.
+
+How it is put together:
+
+- `game/`: the 3D side (three.js). `species.ts` describes the six friends as clay recipes,
+  `sculpt.ts` turns them into meshes, `pet.ts` animates them and `stage.ts` runs the scene.
+- `components/` and `assets/css/game.css`: the interface on top of the island.
+- `composables/` and `utils/`: game rules, saving, tab title and icon, purchases.
+
+There are no model or image source files: every icon and still picture is photographed from
+the same 3D models. After changing how a pet looks, take the photos again:
+
+```bash
+npm run sprites   # set CHROMIUM_PATH to use a specific browser
+```
 
 ## Development
 
@@ -25,8 +40,6 @@ npm run test:e2e
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) runs all of the above on every pull request.
-Screenshot baselines for CI are the `*-linux.png` files; after an intended visual change,
-run the "Update screenshot baselines" workflow on your branch from the Actions tab.
 
 ## Chrome extension
 

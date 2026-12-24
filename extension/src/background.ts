@@ -1,8 +1,8 @@
 // Service worker: keeps the toolbar icon in sync with the pet and nudges when care is needed.
 import { CARE_NOTIFICATION_COOLDOWN_MS } from '~/constants/pet'
-import type { PetStatus } from '~/types/pet'
+import type { PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { normalizeEntitlements } from '~/utils/entitlements'
-import { petNeedsCare, renderPetArtSvg } from '~/utils/petArt'
+import { petNeedsCare, renderPetIconSvg } from '~/utils/petArt'
 import { getMessages } from './messages'
 import { loadPet, statusOf, visibleOutfit } from './petCore'
 import { ENTITLEMENTS_KEY, LAST_NOTIFIED_KEY, LAST_STATUS_KEY, NOTIFY_KEY, PET_KEY, readStorage, writeStorage } from './storage'
@@ -52,7 +52,7 @@ async function refreshIcon(): Promise<void> {
   const status = statusOf(pet, now)
   const messages = getMessages()
   const outfit = visibleOutfit(pet, normalizeEntitlements(await readStorage(ENTITLEMENTS_KEY)))
-  const svg = renderPetArtSvg({ species: pet.species, status, variant: 'icon', idPrefix: 'ext', outfit })
+  const svg = renderPetIconSvg({ species: pet.species, status, face: outfit ? await photographFace(pet.species, status, outfit) : null })
 
   await chrome.action.setIcon({ imageData: await rasterize(svg) })
   await chrome.action.setTitle({ title: `${pet.name} · ${messages.status.labels[status]}` })
@@ -80,6 +80,13 @@ async function maybeNotify(name: string, status: PetStatus, now: number): Promis
     message: getMessages().status.messages[status],
   })
   await writeStorage({ [LAST_NOTIFIED_KEY]: now })
+}
+
+// Outfits are photographed from the 3D model by the offscreen page; null keeps the plain face.
+async function photographFace(species: PetSpecies, status: PetStatus, outfit: PetOutfitId): Promise<string | null> {
+  await ensureOffscreen()
+
+  return chrome.runtime.sendMessage({ target: 'offscreen', type: 'photograph', species, status, outfit })
 }
 
 // Service workers have no <img>; an offscreen document turns the SVG into pixels.

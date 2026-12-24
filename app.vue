@@ -2,11 +2,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { DEFAULT_PET_NAMES } from '~/constants/pet'
 import { useHead } from '#app'
-import type { AppLocale } from '~/types/i18n'
-import type { PetAction, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
-import { renderPetArtSvg } from '~/utils/petArt'
+import type { PetAction, PetOutfitId, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
+import { getPetFace } from '~/utils/petArt'
 import { getDisguiseTitleValue, getTabPresentation, svgToDataUrl } from '~/utils/tabPresentation'
-import { getThemeById, resolveThemeId } from '~/utils/theme'
+import { getAvailableLevelUnlocks } from '~/utils/petLevelUnlocks'
+import { pickVoiceLine } from '~/utils/petVoice'
+import { resolveThemeId } from '~/utils/theme'
 import { readInviteSpecies } from '~/utils/shareLink'
 import type { Celebration } from '~/components/CelebrationCard.vue'
 
@@ -30,7 +31,20 @@ const purchaseNoticeText = computed(() => {
 const { locale, messages, restoreLocale, setLocale } = useLocale()
 const prefersDark = ref(false)
 const isDocumentVisible = ref(true)
-const sidePanelElement = ref<HTMLElement | null>(null)
+type SheetId = 'goal' | 'grow' | 'closet' | 'settings'
+const sheet = ref<SheetId | null>(null)
+const browsing = ref<PetSpecies>('cat')
+// An outfit being tried on in the closet; undefined means "wear what is saved".
+const tryOn = ref<PetOutfitId | null | undefined>(undefined)
+const outfitFace = ref<string | null>(null)
+const world = ref<{ stroke: () => void, cheer: () => void, celebrateCare: () => void } | null>(null)
+const viewport = ref({ width: 1280, height: 800 })
+const voiceSeed = ref(0)
+const flashLine = ref('')
+const rewards = ref<string[]>([])
+let flashTimer: ReturnType<typeof setTimeout> | null = null
+let voiceTimer: ReturnType<typeof setInterval> | null = null
+let strokeCount = 0
 const invitedSpecies = ref<PetSpecies | null>(null)
 const celebration = ref<Celebration | null>(null)
 // The streak as it was when the page loaded. Restoring a pet moves the streak from 0
@@ -49,6 +63,13 @@ onMounted(() => {
   if (invitedSpecies.value) {
     trackEvent('invite_landed', { species: invitedSpecies.value, has_pet: Boolean(pet.petState.value) })
   }
+  if (invitedSpecies.value) browsing.value = invitedSpecies.value
+  measure()
+  window.addEventListener('resize', measure)
+  voiceSeed.value = Math.floor(Math.random() * 1000)
+  voiceTimer = setInterval(() => {
+    voiceSeed.value += 1
+  }, 14000)
   isDocumentVisible.value = document.visibilityState === 'visible'
   document.addEventListener('visibilitychange', handleVisibilityChange)
 
@@ -58,6 +79,9 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', measure)
+  if (voiceTimer) clearInterval(voiceTimer)
+  if (flashTimer) clearTimeout(flashTimer)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   colorSchemeQuery?.removeEventListener('change', handleColorSchemeChange)
   colorSchemeQuery = null
@@ -73,7 +97,6 @@ const effectiveSettings = computed<PetSettings>(() => {
 })
 const ownedOutfit = computed(() => effectiveSettings.value.outfit ?? null)
 const resolvedThemeId = computed(() => resolveThemeId(effectiveSettings.value.themeId, prefersDark.value))
-const activeTheme = computed(() => getThemeById(resolvedThemeId.value))
 const tabPresentation = computed(() =>
   getTabPresentation({
     species: currentPet.value?.species,
@@ -83,38 +106,58 @@ const tabPresentation = computed(() =>
     locale: locale.value,
     isDocumentVisible: isDocumentVisible.value,
     level: currentPet.value?.growth.level,
+    face: outfitFace.value,
   }),
 )
 const backupCode = computed(() => (currentPet.value ? pet.exportPetBackup(shop.entitlements.value) : null))
 const faviconDataUrl = computed(() => svgToDataUrl(tabPresentation.value.faviconSvg))
-const brandIcon = computed(() =>
-  svgToDataUrl(
-    renderPetArtSvg({
-      species: currentPet.value?.species ?? 'cat',
-      status: 'happy',
-      variant: 'icon',
-      idPrefix: 'brand',
-    }),
-  ),
+const stageStatus = computed<PetStatus>(() => (currentPet.value ? effectiveStatus.value : 'happy'))
+const stageSpecies = computed<PetSpecies>(() => currentPet.value?.species ?? browsing.value)
+const shownOutfit = computed(() => (tryOn.value === undefined ? ownedOutfit.value : tryOn.value))
+const unlockIds = computed(() => getAvailableLevelUnlocks(currentPet.value?.growth.level ?? 1).map((unlock) => unlock.id))
+const isWide = computed(() => viewport.value.width >= 860)
+const canClaim = computed(() => Boolean(pet.dailyGoal.value?.completedAt && !pet.dailyGoal.value.claimedAt))
+const canvasLabel = computed(() =>
+  currentPet.value
+    ? messages.value.game.canvasLabel.replace('{name}', currentPet.value.name).replace('{status}', messages.value.status.labels[effectiveStatus.value])
+    : messages.value.species[browsing.value].label,
 )
-const themeStyle = computed<Record<string, string>>(() => {
-  const colors = activeTheme.value.colors
-
-  return {
-    '--app-bg': colors.background,
-    '--app-surface': colors.surface,
-    '--app-surface-strong': colors.surfaceStrong,
-    '--app-border': colors.border,
-    '--app-text': colors.text,
-    '--app-muted': colors.muted,
-    '--app-accent': colors.accent,
-    '--app-accent-text': colors.accentText,
-    '--app-warning': colors.warning,
-    '--app-success': colors.success,
-    '--app-stat-fill-start': colors.statFillStart,
-    '--app-stat-fill-end': colors.statFillEnd,
+// The part of the screen the interface covers; the camera frames the pet in what is left.
+const insets = computed(() => {
+  const { height } = viewport.value
+  if (!currentPet.value) {
+    return isWide.value
+      ? { top: 140, right: 480, bottom: 60, left: 40 }
+      : { top: 104, right: 0, bottom: Math.min(452, height * 0.55), left: 0 }
   }
+  if (celebration.value) {
+    return isWide.value
+      ? { top: 110, right: 460, bottom: 60, left: 0 }
+      : { top: 100, right: 0, bottom: Math.min(420, height * 0.5), left: 0 }
+  }
+  if (sheet.value) {
+    return isWide.value
+      ? { top: 90, right: 440, bottom: 60, left: 0 }
+      : { top: 96, right: 76, bottom: height * 0.57, left: 0 }
+  }
+
+  return { top: isWide.value ? 100 : 130, right: 0, bottom: isWide.value ? 170 : 190, left: 0 }
 })
+const speech = computed(() =>
+  flashLine.value || pickVoiceLine({
+    pools: messages.value.voice,
+    status: effectiveStatus.value,
+    hour: new Date().getHours(),
+    seed: voiceSeed.value,
+  }),
+)
+const menu = computed(() => [
+  { id: 'goal' as const, icon: 'gift', label: messages.value.game.goal, alert: canClaim.value },
+  { id: 'grow' as const, icon: 'grow', label: messages.value.game.grow, alert: false },
+  { id: 'closet' as const, icon: 'closet', label: messages.value.game.closet, alert: false },
+  { id: 'settings' as const, icon: 'settings', label: messages.value.game.settings, alert: false },
+])
+const activeMenu = computed(() => menu.value.find((item) => item.id === sheet.value) ?? null)
 
 useTabTitle({
   title: computed(() => tabPresentation.value.title),
@@ -156,6 +199,42 @@ watch(
     if (STREAK_MILESTONES.has(days) && !celebration.value) showCelebration({ kind: 'streak', days })
   },
 )
+// The tab icon wears the outfit too, photographed from the 3D model when it changes.
+watch(
+  () => [currentPet.value?.species, effectiveStatus.value, ownedOutfit.value] as const,
+  async ([species, status, outfit]) => {
+    outfitFace.value = null
+    if (!import.meta.client || !species || !outfit) return
+    try {
+      const { renderPortrait } = await import('~/game/portrait')
+      const face = renderPortrait({ species, status, outfit, crop: 'head', size: 64 })
+      const isCurrent = currentPet.value?.species === species && effectiveStatus.value === status && ownedOutfit.value === outfit
+      if (isCurrent) outfitFace.value = face
+    } catch {
+      // No WebGL: the tab icon simply stays undressed.
+    }
+  },
+  { immediate: true },
+)
+watch(
+  () => pet.lastCareFeedback.value,
+  (feedback) => {
+    if (!feedback) {
+      rewards.value = []
+      return
+    }
+    const { stats, careFeedback, personality } = messages.value
+    const nature = feedback.personalityReveal?.personality
+    rewards.value = [
+      feedback.gainedExp > 0 ? `${stats.exp} +${feedback.gainedExp}` : '',
+      feedback.gainedAffinityExp > 0 ? `${stats.affinity} +${feedback.gainedAffinityExp}` : '',
+      feedback.didAffinityLevelUp ? careFeedback.affinityUp : '',
+      nature ? `${personality.revealLabel}: ${personality.personalities[nature].name}` : '',
+    ].filter(Boolean)
+    world.value?.celebrateCare()
+    say(careFeedback.done[feedback.action], 3200)
+  },
+)
 // A level up always gets its own card (it wins over a streak card shown at the same time).
 watch(
   () => pet.lastCareFeedback.value,
@@ -172,6 +251,8 @@ watch(
 
 function showCelebration(next: Celebration): void {
   celebration.value = next
+  sheet.value = null
+  world.value?.cheer()
   trackEvent('celebration_shown', { kind: next.kind, value: next.kind === 'level' ? next.level : next.days })
 }
 watch(
@@ -227,6 +308,49 @@ function handleClaimDailyGoal(): void {
   }
 }
 
+function say(line: string, ms: number): void {
+  flashLine.value = line
+  if (flashTimer) clearTimeout(flashTimer)
+  flashTimer = setTimeout(() => {
+    flashLine.value = ''
+    rewards.value = []
+    voiceSeed.value += 1
+  }, ms)
+}
+
+function handleStroke(): void {
+  if (!currentPet.value) return
+  const lines = messages.value.voice.petted
+  say(lines[strokeCount % lines.length] ?? '', 2200)
+  if (strokeCount === 0) trackEvent('pet_patted', {})
+  strokeCount += 1
+}
+
+function openSheet(id: SheetId | null): void {
+  sheet.value = sheet.value === id ? null : id
+  tryOn.value = undefined
+}
+
+function handleWear(outfit: PetOutfitId | null): void {
+  if (shop.owns('outfit-pack')) {
+    tryOn.value = undefined
+    pet.updatePetSettings({ outfit })
+    trackEvent('outfit_changed', { outfit: outfit ?? 'none' })
+    return
+  }
+  tryOn.value = outfit
+  if (outfit) trackEvent('outfit_tried', { outfit })
+}
+
+function handleReset(): void {
+  openSheet(null)
+  pet.resetPet()
+}
+
+function measure(): void {
+  viewport.value = { width: window.innerWidth, height: window.innerHeight }
+}
+
 function handleSettingsUpdate(settings: Partial<PetSettings>): void {
   const previous = effectiveSettings.value
   pet.updatePetSettings(settings)
@@ -247,18 +371,6 @@ function handleImportBackup(code: string): boolean {
   return ok
 }
 
-function handleLocaleSelect(nextLocale: AppLocale): void {
-  setLocale(nextLocale)
-}
-
-function openTabSettings(): void {
-  pet.setSidePanelMode('settings')
-  sidePanelElement.value?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'start',
-  })
-}
-
 function handleVisibilityChange(): void {
   isDocumentVisible.value = document.visibilityState === 'visible'
   if (isDocumentVisible.value) pet.applyLiveDecay()
@@ -270,153 +382,149 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
 </script>
 
 <template>
-  <div class="app-shell" :style="themeStyle" :data-theme="resolvedThemeId">
-    <header class="topbar">
-      <div class="brand">
-        <img class="brand-mark" :src="brandIcon" alt="" aria-hidden="true">
-        <div>
-          <h1>{{ messages.app.name }}</h1>
-          <p>{{ messages.app.tagline }}</p>
-        </div>
-      </div>
-
-      <div class="topbar-actions">
-        <div class="tab-preview" aria-live="polite">
-          <img class="tab-preview__icon" :src="faviconDataUrl" alt="" aria-hidden="true">
-          <span class="tab-preview__title">{{ tabPresentation.title }}</span>
-          <span class="tab-preview__close" aria-hidden="true">×</span>
-        </div>
-        <button
-          v-if="currentPet"
-          class="tab-settings-shortcut"
-          type="button"
-          @click="openTabSettings"
-        >
-          {{ messages.settings.openTabSettings }}
-        </button>
-      </div>
-    </header>
-
-    <main class="app-grid" :class="{ 'app-grid--setup': pet.isReady.value && !currentPet }">
-      <section class="main-panel" aria-labelledby="pet-panel-title">
-        <div v-if="!pet.isReady.value" class="empty-panel">
-          <p class="eyebrow">{{ messages.app.loading }}</p>
-          <h2 id="pet-panel-title">{{ messages.app.restoring }}</h2>
-        </div>
-
-        <template v-else-if="!currentPet">
-          <p v-if="pet.unreadableSave.value" class="unreadable-save" role="alert">
-            {{ messages.setup.unreadableSave }}
-          </p>
-          <PetSetup
-            id="pet-panel-title"
-            :title-mode="effectiveSettings.titleMode"
-            :invited-species="invitedSpecies"
-            @select="handleSpeciesSelect"
-            @update-settings="handleSettingsUpdate"
-          />
-        </template>
-
-        <template v-else>
-          <PetStatusPanel
-            :species="currentPet.species"
-            :name="currentPet.name"
-            :stats="currentPet.stats"
-            :status="effectiveStatus"
-            :theme-id="resolvedThemeId"
-            :level="currentPet.growth.level"
-            :active-reaction="pet.activeReaction.value"
-            :care-feedback="pet.lastCareFeedback.value"
-            :outfit="ownedOutfit"
-          />
-          <PetReturnReport
-            :report="pet.returnReport.value"
-            :pet-name="currentPet.name"
-          />
-          <PetActions
-            :stats="currentPet.stats"
-            :last-played-at="currentPet.lastPlayedAt"
-            :cooldowns="pet.actionCooldowns.value"
-            :active-reaction="pet.activeReaction.value"
-            :action-limit-info="pet.actionLimitInfo.value"
-            :care-feedback="pet.lastCareFeedback.value"
-            :action-limit-reward-feedback="pet.actionLimitRewardFeedback.value"
-            :recommended-care-action="pet.recommendedCareAction.value"
-            :recommended-care-reward-preview="pet.recommendedCareRewardPreview.value"
-            :level-progress="pet.levelProgress.value"
-            @action="handleAction"
-            @reward-ad="handleRecharge"
-          />
-          <PinTabTip />
-        </template>
-      </section>
-
-      <aside
-        v-if="currentPet"
-        id="tab-settings"
-        ref="sidePanelElement"
-        class="side-stack"
-        :aria-label="messages.app.settingsLabel"
+  <div class="game" :data-theme="currentPet ? resolvedThemeId : 'light'" :data-sheet="sheet ?? undefined">
+    <template v-if="pet.isReady.value">
+      <GameCanvas
+        ref="world"
+        :mode="currentPet ? 'home' : 'adopt'"
+        :species="stageSpecies"
+        :status="stageStatus"
+        :action="pet.activeReaction.value"
+        :outfit="currentPet ? shownOutfit : null"
+        :name="currentPet?.name"
+        :unlocks="unlockIds"
+        :night="Boolean(currentPet) && resolvedThemeId === 'dark'"
+        :insets="insets"
+        :label="canvasLabel"
+        @pet="handleStroke"
       >
-        <PetSidePanel
-          v-if="currentPet && pet.levelProgress.value && pet.affinityProgress.value && pet.dailyGoal.value"
-          :mode="pet.sidePanelMode.value"
+        <template v-if="currentPet && !celebration">
+          <ul v-if="rewards.length" class="pops" role="status">
+            <li v-for="reward in rewards" :key="reward">{{ reward }}</li>
+          </ul>
+          <p class="bubble" aria-live="polite">{{ speech }}</p>
+        </template>
+      </GameCanvas>
+
+      <main v-if="!currentPet">
+        <AdoptScreen
+          :species="browsing"
+          :title-mode="effectiveSettings.titleMode"
+          :invited-species="invitedSpecies"
+          :unreadable="pet.unreadableSave.value"
+          @browse="browsing = $event"
+          @select="handleSpeciesSelect"
+          @update-settings="handleSettingsUpdate"
+        />
+        <LocaleSwitcher class="adopt-locale" :selected-locale="locale" :label="messages.locale.label" @select="setLocale" />
+      </main>
+
+      <main v-else class="hud">
+        <header class="plate">
+          <button class="plate__face" type="button" :aria-label="messages.voice.petLabel.replace('{name}', currentPet.name)" @click="world?.stroke()">
+            <img :src="outfitFace ?? getPetFace(currentPet.species, effectiveStatus)" alt="">
+          </button>
+          <div class="plate__text">
+            <h1>{{ currentPet.name }}</h1>
+            <p>{{ messages.status.labels[effectiveStatus] }}</p>
+            <div class="plate__level">
+              <strong>Lv.{{ currentPet.growth.level }}</strong>
+              <span aria-hidden="true"><i :style="{ width: `${pet.levelProgress.value?.percent ?? 0}%` }" /></span>
+            </div>
+          </div>
+        </header>
+
+        <nav v-show="!celebration" class="rail" :aria-label="messages.game.menu">
+          <button
+            v-for="item in menu"
+            :key="item.id"
+            class="rail__item"
+            :class="{ 'rail__item--alert': item.alert }"
+            type="button"
+            :aria-expanded="sheet === item.id"
+            @click="openSheet(item.id)"
+          >
+            <img :src="`/ui/${item.icon}.webp`" alt="">
+            <span>{{ item.label }}</span>
+          </button>
+          <button v-if="pet.streakInfo.value?.current" class="rail__item rail__item--streak" type="button" :aria-label="messages.streak.days.replace('{days}', String(pet.streakInfo.value.current))" @click="openSheet('goal')">
+            <img :class="{ 'week__off': !pet.streakInfo.value.caredToday }" src="/ui/flame.webp" alt="">
+            <span aria-hidden="true">{{ pet.streakInfo.value.current }}</span>
+          </button>
+        </nav>
+
+        <div v-if="!sheet && !celebration" class="notices">
+          <section v-if="pet.returnReport.value" class="notice return-report" aria-live="polite">
+            <p>{{ messages.returnReport.elapsed[pet.returnReport.value.bucket] }}</p>
+            <strong>{{ messages.returnReport.status[pet.returnReport.value.status].replace('{name}', currentPet.name) }}</strong>
+          </section>
+          <PinTip v-else-if="currentPet.growth.exp > 0 || currentPet.growth.level > 1" />
+        </div>
+
+        <CareDock
+          v-show="isWide ? !celebration : !sheet && !celebration"
+          :stats="currentPet.stats"
+          :last-played-at="currentPet.lastPlayedAt"
+          :cooldowns="pet.actionCooldowns.value"
+          :active-action="pet.activeReaction.value"
+          :limit="pet.actionLimitInfo.value"
+          :recommended="pet.recommendedCareAction.value?.action ?? null"
+          @action="handleAction"
+          @recharge="handleRecharge"
+        />
+
+        <Transition name="sheet">
+          <GameSheet v-if="activeMenu" :key="activeMenu.id" :title="activeMenu.label" :icon="activeMenu.icon" @close="openSheet(null)">
+            <GoalSheet
+              v-if="sheet === 'goal' && pet.dailyGoal.value"
+              :goal="pet.dailyGoal.value"
+              :feedback="pet.dailyGoalRewardFeedback.value"
+              :streak="pet.streakInfo.value"
+              @claim="handleClaimDailyGoal"
+            />
+            <GrowSheet
+              v-else-if="sheet === 'grow' && pet.levelProgress.value && pet.affinityProgress.value"
+              :species="currentPet.species"
+              :name="currentPet.name"
+              :level="currentPet.growth.level"
+              :level-progress="pet.levelProgress.value"
+              :affinity-progress="pet.affinityProgress.value"
+              :personality="currentPet.personality"
+              :streak-days="pet.streakInfo.value?.current ?? 0"
+              :outfit="ownedOutfit"
+            />
+            <ClosetSheet v-else-if="sheet === 'closet'" :species="currentPet.species" :wearing="shownOutfit" @wear="handleWear" />
+            <SettingsSheet
+              v-else-if="sheet === 'settings'"
+              :name="currentPet.name"
+              :settings="effectiveSettings"
+              :backup-code="backupCode"
+              :import-backup="handleImportBackup"
+              @update-name="pet.updatePetName"
+              @update-settings="handleSettingsUpdate"
+              @reset="handleReset"
+            />
+          </GameSheet>
+        </Transition>
+
+        <CelebrationCard
+          v-if="celebration"
+          :celebration="celebration"
           :species="currentPet.species"
           :name="currentPet.name"
           :level="currentPet.growth.level"
-          :level-progress="pet.levelProgress.value"
-          :affinity-progress="pet.affinityProgress.value"
-          :daily-goal="pet.dailyGoal.value"
-          :daily-goal-reward-feedback="pet.dailyGoalRewardFeedback.value"
-          :streak="pet.streakInfo.value"
-          :backup-code="backupCode"
-          :import-backup="handleImportBackup"
-          :personality="currentPet.personality"
-          :settings="effectiveSettings"
-          @set-mode="pet.setSidePanelMode"
-          @update-name="pet.updatePetName"
-          @update-settings="handleSettingsUpdate"
-          @claim-daily-goal="handleClaimDailyGoal"
-          @reset="pet.resetPet"
+          :streak-days="pet.streakInfo.value?.current ?? 0"
+          :outfit="ownedOutfit"
+          @close="celebration = null"
         />
-        <GuidePanel v-if="currentPet" />
-      </aside>
-    </main>
+      </main>
+    </template>
+    <p v-else class="loading">{{ messages.app.restoring }}</p>
 
-    <footer class="app-footer">
-      <span>
-        {{ messages.app.footerNote }}
-        <a class="app-footer__link" href="/privacy.html" target="_blank" rel="noopener">{{ messages.privacy.link }}</a>
-      </span>
-      <LocaleSwitcher
-        :selected-locale="locale"
-        :label="messages.locale.label"
-        @select="handleLocaleSelect"
-      />
-    </footer>
-
-    <div
-      v-if="purchaseNoticeText"
-      class="app-toast"
-      :class="`app-toast--${purchases.notice.value?.kind}`"
-      role="status"
-    >
+    <div v-if="purchaseNoticeText" class="toast" :class="`toast--${purchases.notice.value?.kind}`" role="status">
       <span>{{ purchaseNoticeText }}</span>
-      <button type="button" @click="purchases.dismissNotice">{{ messages.shop.dismiss }}</button>
+      <button class="button button--small" type="button" @click="purchases.dismissNotice">{{ messages.shop.dismiss }}</button>
     </div>
-
-    <p v-if="pet.storageError.value" class="storage-warning" role="status">
-      {{ messages.app.storageWarning }} {{ pet.storageError.value }}
-    </p>
-    <CelebrationCard
-      v-if="celebration && currentPet"
-      :celebration="celebration"
-      :species="currentPet.species"
-      :name="currentPet.name"
-      :level="currentPet.growth.level"
-      :streak-days="pet.streakInfo.value?.current ?? 0"
-      :outfit="ownedOutfit"
-      @close="celebration = null"
-    />
+    <p v-else-if="pet.storageError.value" class="toast" role="status">{{ messages.app.storageWarning }}</p>
   </div>
 </template>

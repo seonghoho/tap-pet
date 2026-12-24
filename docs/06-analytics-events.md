@@ -53,7 +53,8 @@
 | `pin_tip_dismissed` | – | "이 탭을 고정해두세요" 안내 닫기 |
 | `send_to_desktop` | `result` (`shared`/`copied`) | 휴대폰에서 "PC로 링크 보내기" |
 | `pet_patted` | – | 페이지를 연 뒤 처음 펫을 쓰다듬음 (방문당 1회) |
-| `shop_viewed` | `source` | 상점이 화면에 그려짐 |
+| `shop_viewed` | `source` (`closet`) | 꾸미기 창(옷 입혀보기 + 상점)을 엶 |
+| `outfit_tried` | `outfit` | 옷 팩 없이 옷을 입혀봄 |
 | `checkout_started` | `product` | 토스 결제창을 열기 직전 |
 | `purchase_completed` | `product`, `amount` | 서버 승인 후 구매 기록 저장 |
 | `purchase_failed` | `code` | 결제 실패 또는 승인 실패 (사용자 취소 제외) |

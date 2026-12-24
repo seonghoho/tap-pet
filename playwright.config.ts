@@ -6,10 +6,13 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
+  // CI has no graphics card, so the 3D world is drawn by the processor.
+  timeout: 60_000,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL,
     trace: 'on-first-retry',
+    launchOptions: { args: ['--enable-unsafe-swiftshader'] },
   },
   projects: [
     {

@@ -8,7 +8,7 @@ import {
 } from '~/constants/pet'
 import { DISGUISE_TITLES } from '~/constants/titles'
 import { PET_OUTFITS } from '~/constants/shop'
-import { PET_THEMES } from '~/constants/themes'
+import { THEME_IDS } from '~/constants/themes'
 import type {
   DisguiseTitleId,
   PetActionLimit,
@@ -50,7 +50,7 @@ export function isPetOutfitId(value: unknown): value is PetOutfitId {
 }
 
 export function isThemeId(value: unknown): value is ThemeId {
-  return PET_THEMES.some((theme) => theme.id === value)
+  return THEME_IDS.includes(value as ThemeId)
 }
 
 export function normalizeStats(value: unknown): PetStats {

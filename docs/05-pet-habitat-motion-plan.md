@@ -1,5 +1,7 @@
 # Pet Habitat Motion Plan
 
+> 지난 계획입니다. 지금은 `game/`의 three.js 섬이 이 화면을 대신합니다.
+
 ## 1. Feasibility
 
 펫을 2D 캐릭터로 카드 안에서 돌아다니게 만드는 것은 현재 구조에서 충분히 가능하다. 별도 게임 엔진 없이 Vue state, CSS transform, `requestAnimationFrame` 또는 interval만으로 MVP 수준의 움직임을 만들 수 있다.

@@ -1,126 +1,89 @@
 import { expect, test, type Page } from '@playwright/test'
+import { seedPet } from './seed'
 
-// Layout intent and visual baselines. These replace the old unit tests that matched
-// CSS text: they check what the user sees, so restyling does not break them.
+// Layout rules, checked as positions instead of screenshots: the 3D scene never renders
+// the same pixels twice, and these are the things that must not break.
 
-const STORAGE_KEY = 'tab-pet:state'
+async function boxes(page: Page, selector: string) {
+  return page.locator(selector).evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { left, right, top, bottom } = node.getBoundingClientRect()
 
-async function seedPet(page: Page): Promise<void> {
-  await page.addInitScript(({ storageKey }) => {
-    const now = Date.now()
-    const date = new Date(now)
-    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-
-    window.localStorage.setItem('tab-pet:locale', 'ko')
-    window.localStorage.setItem('tab-pet:pin-tip-dismissed', '1')
-    window.localStorage.setItem(storageKey, JSON.stringify({
-      version: 4,
-      species: 'hamster',
-      name: '콩이',
-      stats: { fullness: 40, energy: 70, cleanliness: 66 },
-      growth: { level: 2, exp: 30, affinityExp: 20 },
-      settings: {
-        titleMode: 'disguise',
-        titleVisibility: 'inactive-only',
-        disguiseTitleId: 'project-dashboard',
-        customDisguiseTitle: '',
-        titleAnimationEnabled: false,
-        themeId: 'light',
-      },
-      actionLimit: { windowStartedAt: now, used: 2, bonusUses: 0 },
-      dailyGoal: { dateKey, goalId: 'recommended-care', progress: 0, completedAt: null, claimedAt: null },
-      personality: { personality: null, earlyActionCounts: { feed: 1, play: 1, sleep: 0, wash: 0 }, assignedAt: null },
-      streak: { current: 3, best: 5, lastCareDateKey: dateKey },
-      lastUpdatedAt: now,
-      lastPlayedAt: now,
-    }))
-  }, { storageKey: STORAGE_KEY })
+      return { left, right, top, bottom }
+    }),
+  )
 }
 
-test.beforeEach(async ({ page }) => {
-  // Reduced motion keeps the pet at its default spot so screenshots are stable.
-  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
-})
+const VIEWPORTS = {
+  'chromium-desktop': [[1280, 720], [900, 640]],
+  'mobile-chrome': [[412, 839], [375, 667], [320, 640]],
+} as const
 
-test('on a phone, the pet and every care button fit in the first screen', async ({ page }) => {
-  test.skip(test.info().project.name !== 'mobile-chrome', 'mobile-only check')
+const sizes = () => VIEWPORTS[test.info().project.name as keyof typeof VIEWPORTS]
+
+test('home fits on one screen: nothing scrolls and nothing overlaps', async ({ page }) => {
   await seedPet(page)
   await page.goto('/')
+  await expect(page.locator('.care')).toHaveCount(4)
 
-  const viewportHeight = page.viewportSize()!.height
-  const habitat = await page.locator('.pet-habitat').boundingBox()
-  const buttons = page.locator('.action-button')
+  for (const [width, height] of sizes()) {
+    await page.setViewportSize({ width, height })
+    const overflow = await page.evaluate(() => [
+      document.documentElement.scrollWidth - innerWidth,
+      document.documentElement.scrollHeight - innerHeight,
+    ])
+    expect(overflow[0], `${width}px wide`).toBeLessThanOrEqual(1)
+    expect(overflow[1], `${width}x${height}`).toBeLessThanOrEqual(1)
 
-  await expect(buttons).toHaveCount(4)
-  expect(habitat!.y).toBeGreaterThanOrEqual(0)
-  for (const box of await buttons.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().bottom))) {
-    expect(box).toBeLessThanOrEqual(viewportHeight)
+    const buttons = [...await boxes(page, '.care'), ...await boxes(page, '.rail__item'), ...await boxes(page, '.plate')]
+    for (const [index, a] of buttons.entries()) {
+      expect(a.left).toBeGreaterThanOrEqual(0)
+      expect(a.right).toBeLessThanOrEqual(width)
+      expect(a.bottom).toBeLessThanOrEqual(height)
+      for (const b of buttons.slice(index + 1)) {
+        const overlaps = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+        expect(overlaps, `controls overlap at ${width}x${height}`).toBe(false)
+      }
+    }
   }
 })
 
-test('care buttons sit in two columns on phones and one row on desktop', async ({ page }) => {
+test('care buttons are one row of thumb-sized targets', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  const row = await boxes(page, '.care')
+
+  expect(new Set(row.map((box) => Math.round(box.top))).size).toBe(1)
+  for (const box of row) {
+    expect(box.right - box.left).toBeGreaterThanOrEqual(44)
+    expect(box.bottom - box.top).toBeGreaterThanOrEqual(44)
+  }
+})
+
+test('adoption keeps the start button reachable without sideways scrolling', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tab-pet:locale', 'ko'))
+  await page.goto('/')
+  const start = page.getByRole('button', { name: '같이 살기 시작' })
+
+  for (const [width, height] of sizes()) {
+    await page.setViewportSize({ width, height })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+    await start.scrollIntoViewIfNeeded()
+    await expect(start).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('every sheet opens inside the screen and closes again', async ({ page }) => {
   await seedPet(page)
   await page.goto('/')
 
-  const lefts = await page.locator('.action-button').evaluateAll((nodes) =>
-    nodes.map((node) => Math.round(node.getBoundingClientRect().left)),
-  )
-  const columns = new Set(lefts).size
-
-  expect(columns).toBe(test.info().project.name === 'mobile-chrome' ? 2 : 4)
-})
-
-for (const width of [320, 375]) {
-  test(`no horizontal scroll at ${width}px on setup and pet screens`, async ({ page }) => {
-    test.skip(test.info().project.name !== 'mobile-chrome', 'mobile-only check')
-    await page.setViewportSize({ width, height: 740 })
-
-    await page.goto('/')
-    const setupOverflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-    expect(setupOverflow).toBeLessThanOrEqual(1)
-
-    await seedPet(page)
-    await page.goto('/')
-    await expect(page.locator('.pet-status')).toBeVisible()
-    const petOverflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-    expect(petOverflow).toBeLessThanOrEqual(1)
-  })
-}
-
-test.describe('visual baselines', () => {
-  // Countdown text and the rotating voice line change between runs, so they are masked.
-  const screenshot = { animations: 'disabled' as const, maxDiffPixelRatio: 0.02 }
-
-  test('setup screen', async ({ page }) => {
-    // First visits follow the browser language (en-US in CI); pin Korean like seedPet does.
-    await page.addInitScript(() => window.localStorage.setItem('tab-pet:locale', 'ko'))
-    await page.goto('/')
-    await expect(page.getByText('같이 지낼 친구를 골라주세요')).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-
-    await expect(page).toHaveScreenshot('setup.png', { ...screenshot, fullPage: true })
-  })
-
-  test('pet screen', async ({ page }) => {
-    await seedPet(page)
-    await page.goto('/')
-    await expect(page.locator('.pet-status')).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-
-    await expect(page).toHaveScreenshot('pet.png', {
-      ...screenshot,
-      fullPage: true,
-      mask: [page.locator('.action-meta'), page.locator('.pet-status__voice')],
-    })
-  })
-
-  test('settings tab', async ({ page }) => {
-    await seedPet(page)
-    await page.goto('/')
-    await page.locator('.pet-side-panel__tab').nth(1).click()
-    await expect(page.locator('.pet-settings-panel')).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-
-    await expect(page.locator('.pet-side-panel')).toHaveScreenshot('settings.png', screenshot)
-  })
+  for (const name of ['오늘 목표', '성장', '꾸미기', '설정']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    const sheet = page.getByRole('dialog', { name })
+    await expect(sheet).toBeInViewport({ ratio: 0.99 })
+    const inner = await sheet.evaluate((node) => node.scrollWidth - node.clientWidth)
+    expect(inner, name).toBeLessThanOrEqual(1)
+    await sheet.locator('.sheet__close').click()
+    await expect(sheet).toHaveCount(0)
+  }
 })
