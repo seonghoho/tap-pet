@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import type { PetOutfitId, PetSpecies } from '~/types/pet'
 import { renderShareCard, shareOrDownloadCard } from '~/utils/petShareCard'
-import { buildShareUrl, shareHost } from '~/utils/shareLink'
+import { type Challenge, buildChallengeUrl, buildShareUrl, shareHost } from '~/utils/shareLink'
 
 const props = defineProps<{
   species: PetSpecies
@@ -13,7 +13,9 @@ const props = defineProps<{
   // Overrides the pill on the card, e.g. "Reached level 3!" from a celebration.
   highlight?: string
   // Where the share started, for analytics.
-  source?: 'panel' | 'celebration'
+  source?: 'panel' | 'celebration' | 'challenge'
+  // Turns the card into a dare: the link starts the same mini-game round.
+  challenge?: Challenge
   // Visual variant: the celebration card uses the main button.
   primary?: boolean
   label?: string
@@ -50,7 +52,9 @@ async function share(): Promise<void> {
 
   try {
     const origin = siteUrl || window.location.origin
-    const shareUrl = buildShareUrl(origin, props.species)
+    const shareUrl = props.challenge
+      ? buildChallengeUrl(origin, props.species, props.challenge)
+      : buildShareUrl(origin, props.species)
     const blob = await renderShareCard({
       species: props.species,
       outfit: props.outfit,
@@ -63,7 +67,9 @@ async function share(): Promise<void> {
     const result = await shareOrDownloadCard(
       blob,
       `tab-pet-${props.species}.png`,
-      messages.value.shareCard.text.replace('{name}', props.name),
+      props.challenge
+        ? messages.value.minigame.dareText.replace('{name}', props.name).replace('{score}', String(props.challenge.score))
+        : messages.value.shareCard.text.replace('{name}', props.name),
       shareUrl,
     )
     // Desktop browsers mostly can't share files, so the image is saved instead.

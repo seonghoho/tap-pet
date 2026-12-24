@@ -160,3 +160,72 @@ test('the pet can be renamed in settings', async ({ page }) => {
   await name.blur()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('모찌')
 })
+
+test('a full round of the mini game counts, rewards, and offers a dare', async ({ page }) => {
+  test.skip(test.info().project.name !== 'mobile-chrome', 'a real 30-second round; once is enough')
+  test.setTimeout(150_000)
+  await seedPet(page)
+  await page.goto('/')
+  await page.locator('.rail__item--game').click()
+  await page.locator('.snack__main').click()
+  await expect(page.locator('.care--feed')).toBeHidden()
+
+  const width = page.viewportSize()!.width
+  const result = page.getByTestId('final-score')
+  for (let i = 0; !(await result.isVisible()); i += 1) {
+    await page.mouse.move(width * (0.5 + 0.25 * Math.sin(i / 3)), 500)
+    await page.waitForTimeout(200)
+  }
+
+  const score = Number((await result.textContent())!.replace(/\D/g, ''))
+  expect(score).toBeGreaterThan(0)
+  const record = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:snack-catch')!))
+  expect(record).toMatchObject({ best: score, rewarded: 1 })
+  // Browsers that cannot share files save the card picture instead.
+  const saved = page.waitForEvent('download', { timeout: 40_000 })
+  await page.getByRole('button', { name: '친구에게 도전장 보내기' }).click()
+  expect((await saved).suggestedFilename()).toBe('tab-pet-hamster.png')
+
+  await page.getByRole('button', { name: '게임 그만하기' }).click()
+  await expect(page.locator('.care--feed')).toBeVisible()
+})
+
+test('a dare link opens the game with the friend\'s score, once', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/?ref=share&pet=cat&challenge=42.300#by=%EB%AA%BD%EC%9D%B4')
+
+  const card = page.getByRole('dialog', { name: '간식 받기' })
+  await expect(card).toContainText('몽이의 도전장', { timeout: 20_000 })
+  await expect(card).toContainText('300점')
+  // The friend's pet name does not linger where analytics could read it.
+  expect(page.url()).not.toContain('by=')
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  expect(page.url()).not.toContain('challenge')
+})
+
+test('a newcomer with a dare adopts first, then plays', async ({ page }) => {
+  await page.goto('/?ref=share&pet=rabbit&challenge=42.300#by=%EB%AA%BD%EC%9D%B4')
+
+  await expect(page.locator('.adopt__invite')).toContainText('300점')
+  await page.getByRole('button', { name: '같이 살기 시작' }).click()
+  await expect(page.getByRole('dialog', { name: '간식 받기' })).toContainText('몽이의 도전장', { timeout: 20_000 })
+})
+
+test('sound is off until it is turned on, and stays on', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  const sound = page.getByRole('checkbox', { name: /소리/ })
+  await expect(sound).not.toBeChecked()
+  await sound.check()
+  await page.reload()
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  await expect(sound).toBeChecked()
+})
+
+test('suggested names follow the language', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tab-pet:locale', 'en'))
+  await page.goto('/')
+  await expect(page.locator('.adopt__name input')).toHaveValue('Mochi')
+})

@@ -27,6 +27,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   pet: []
   swipe: [direction: 1 | -1]
+  // The 3D scene is up, so the mini game can be played.
+  live: []
 }>()
 
 const { messages } = useLocale()
@@ -63,6 +65,7 @@ onMounted(async () => {
     window.addEventListener('pointermove', follow, { passive: true })
     followBubble()
     isLive.value = true
+    emit('live')
   } catch {
     stage?.dispose()
     stage = null
@@ -109,7 +112,8 @@ function resize(): void {
 }
 
 function follow(event: PointerEvent): void {
-  if (event.pointerType === 'mouse') stage?.lookAt(event.clientX, event.clientY)
+  if (stage?.isPlaying) stage.steer(event.clientX)
+  else if (event.pointerType === 'mouse') stage?.lookAt(event.clientX, event.clientY)
 }
 
 // Pins whatever is in the slot (speech, reward pops) over the pet's head.
@@ -125,6 +129,10 @@ function followBubble(): void {
 }
 
 function down(event: PointerEvent): void {
+  if (stage?.isPlaying) {
+    stage.steer(event.clientX)
+    return
+  }
   canvas.value?.setPointerCapture(event.pointerId)
   press = {
     id: event.pointerId,
@@ -158,6 +166,9 @@ defineExpose({
   stroke,
   cheer: () => stage?.cheer(),
   celebrateCare: () => stage?.celebrateCare(),
+  startRound: (...input: Parameters<GameStage['startRound']>) => stage?.startRound(...input),
+  stopRound: () => stage?.stopRound(),
+  steerByKey: (direction: -1 | 0 | 1) => stage?.steerByKey(direction),
 })
 </script>
 

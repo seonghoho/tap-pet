@@ -7,6 +7,7 @@ How it is put together:
 
 - `game/`: the 3D side (three.js). `species.ts` describes the six friends as clay recipes,
   `sculpt.ts` turns them into meshes, `pet.ts` animates them and `stage.ts` runs the scene.
+  `snackCatch.ts` holds the mini-game rules and `sound.ts` plays every sound from code.
 - `components/` and `assets/css/game.css`: the interface on top of the island.
 - `composables/` and `utils/`: game rules, saving, tab title and icon, purchases.
 

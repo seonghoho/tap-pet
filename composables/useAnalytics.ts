@@ -22,7 +22,7 @@ export type AnalyticsEvents = {
   title_mode_changed: { mode: TitleMode }
   notifications_toggled: { enabled: boolean }
   notification_shown: { status: PetStatus }
-  share_card_created: { result: 'shared' | 'downloaded', source: 'panel' | 'celebration' }
+  share_card_created: { result: 'shared' | 'downloaded', source: 'panel' | 'celebration' | 'challenge' }
   celebration_shown: { kind: 'level' | 'streak', value: number }
   backup_exported: Record<string, never>
   backup_imported: { ok: boolean }
@@ -34,6 +34,10 @@ export type AnalyticsEvents = {
   purchase_completed: { product: ShopProductId, amount: number }
   purchase_failed: { code: string }
   purchase_restored: { ok: boolean }
+  game_started: { source: 'home' | 'challenge' | 'again' }
+  game_finished: { score: number, best: boolean, rival: 'none' | 'won' | 'lost' | 'draw' }
+  challenge_landed: { has_pet: boolean }
+  sound_toggled: { enabled: boolean }
   outfit_tried: { outfit: PetOutfitId }
   outfit_changed: { outfit: PetOutfitId | 'none' }
 }

@@ -227,18 +227,55 @@ export function createBall(): Group {
   return group
 }
 
-export function createRainCloud(): Group {
+// The golden star every round hopes for.
+export function createStar(): Group {
   const group = new Group()
-  const cloud = clay('#ffffff', [
+  const star = clay('#ffc928', Array.from({ length: 5 }, (_, i): Blob => {
+    const angle = Math.PI / 2 + (i / 5) * Math.PI * 2
+
+    return { at: [0, 0, 0], r: 0.17, to: [Math.cos(angle) * 0.27, Math.sin(angle) * 0.27, 0], r2: 0.065, melt: 0.06 }
+  }), [
+    { at: [0.065, 0.01, 0.18], r: [0.024, 0.034, 0.08], color: '#5b3a29', soft: 0.01, mirror: true },
+    { at: [0.12, -0.05, 0.16], r: [0.032, 0.02, 0.08], color: '#ff8f7a', soft: 0.02, mirror: true },
+  ])
+  ;(star.material as MeshStandardMaterial).emissive.set('#ffb300')
+  ;(star.material as MeshStandardMaterial).emissiveIntensity = 0.25
+  group.add(star)
+
+  return group
+}
+
+export function createStormCloud(): Group {
+  const group = createCloud('#7b7fa6', '#000000')
+  const brow = new MeshBasicMaterial({ color: '#2f3157' })
+  for (const side of [1, -1]) {
+    const line = new Mesh(new SphereGeometry(0.06, 10, 8), brow)
+    line.scale.set(1, 0.24, 0.3)
+    line.position.set(side * 0.14, 0.075, 0.28)
+    line.rotation.z = side * 0.45
+    group.add(line)
+  }
+  group.scale.setScalar(0.85)
+
+  return group
+}
+
+export function createRainCloud(): Group {
+  return createCloud('#ffffff', '#bfe4ff')
+}
+
+function createCloud(color: string, glow: string): Group {
+  const group = new Group()
+  const cloud = clay(color, [
     { at: [0, 0, 0], r: [0.45, 0.25, 0.28] },
     { at: [0.38, -0.05, 0], r: [0.28, 0.17, 0.22], melt: 0.1 },
     { at: [-0.38, -0.05, 0], r: [0.28, 0.17, 0.22], melt: 0.1 },
     { at: [0.1, 0.17, 0], r: [0.25, 0.2, 0.22], melt: 0.1 },
   ], [], 0.05)
-  ;(cloud.material as MeshStandardMaterial).emissive.set('#bfe4ff')
+  ;(cloud.material as MeshStandardMaterial).emissive.set(glow)
   ;(cloud.material as MeshStandardMaterial).emissiveIntensity = 0.3
   group.add(cloud)
-  const ink = new MeshBasicMaterial({ color: '#5a6c9c' })
+  const ink = new MeshBasicMaterial({ color: color === '#ffffff' ? '#5a6c9c' : '#2f3157' })
   for (const side of [1, -1]) {
     const eye = new Mesh(new SphereGeometry(0.028, 10, 8), ink)
     eye.position.set(side * 0.13, -0.01, 0.28)

@@ -41,8 +41,8 @@ import {
   progressDailyGoal,
   resolveDailyGoalForToday,
 } from '~/utils/petDailyGoal'
-import { getAffinityLevel, getAffinityProgress, getLevelProgress } from '~/utils/petGrowth'
-import { getLevelUnlocksForTransition } from '~/utils/petLevelUnlocks'
+import { addAffinityExp, addLevelExp, getAffinityLevel, getAffinityProgress, getLevelProgress } from '~/utils/petGrowth'
+import { type PetLevelUnlock, getLevelUnlocksForTransition } from '~/utils/petLevelUnlocks'
 import {
   getPetPersonalityBonus,
   recordPersonalityCareAction,
@@ -437,6 +437,17 @@ export function usePetStore(options: PetStoreOptions = {}) {
     dailyGoalRewardFeedbackState.value = result.feedback
   }
 
+  // A mini-game round: it cures boredom, and the first rounds of a day help the pet grow.
+  function finishMiniGame(exp: number, affinityExp: number): { level: number, unlocks: PetLevelUnlock[] } | null {
+    if (!petState.value) return null
+
+    const before = petState.value.growth.level
+    const growth = addAffinityExp(addLevelExp(petState.value.growth, exp), affinityExp)
+    commitState({ ...petState.value, growth, lastPlayedAt: Date.now() })
+
+    return growth.level > before ? { level: growth.level, unlocks: getLevelUnlocksForTransition(before, growth.level) } : null
+  }
+
   function exportPetBackup(entitlements: readonly Entitlement[] = []): string | null {
     return petState.value ? encodePetBackup(petState.value, entitlements) : null
   }
@@ -607,6 +618,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     setTheme,
     grantRewardedAdActions,
     claimDailyGoalReward,
+    finishMiniGame,
     exportPetBackup,
     importPetBackup,
     resetPet,

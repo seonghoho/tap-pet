@@ -1555,3 +1555,195 @@ textarea:focus {
     display: none;
   }
 }
+
+/* Snack catching ----------------------------------------------------------- */
+
+.rail__item--game {
+  background: var(--berry);
+  color: #fff;
+}
+
+.snack {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+}
+
+.snack button,
+.snack__card {
+  pointer-events: auto;
+}
+
+.snack__tools {
+  display: flex;
+  gap: 8px;
+  position: absolute;
+  right: 12px;
+  top: calc(14px + env(safe-area-inset-top));
+  z-index: 1;
+}
+
+.snack__tool {
+  background: var(--paper);
+  border-radius: 18px;
+  box-shadow: var(--lift);
+  display: grid;
+  height: 48px;
+  place-items: center;
+  width: 48px;
+}
+
+.snack__tool svg {
+  fill: none;
+  height: 26px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.8;
+  width: 26px;
+}
+
+.snack__board {
+  color: #4b2f4f;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  left: 18px;
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top));
+}
+
+[data-theme="dark"] .snack__board {
+  color: #fff6ee;
+}
+
+.snack__score {
+  font-size: 52px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.snack__clock {
+  background: rgb(255 255 255 / 0.65);
+  border-radius: 9px;
+  height: 14px;
+  overflow: hidden;
+  width: min(200px, 44vw);
+}
+
+.snack__clock i {
+  background: var(--sun-deep);
+  border-radius: 9px;
+  display: block;
+  height: 100%;
+  transition: width 0.9s linear;
+}
+
+.snack__clock--low i {
+  background: #ff3d6e;
+}
+
+.snack__rival,
+.snack__combo {
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  padding: 5px 12px;
+}
+
+.snack__rival {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.snack__rival--beaten {
+  background: var(--sun);
+  color: #4b2f4f;
+}
+
+.snack__combo {
+  animation: thump 0.25s;
+  background: #ff3d6e;
+  color: #fff;
+}
+
+.snack__count,
+.snack__pop {
+  color: #fff;
+  left: 0;
+  position: absolute;
+  right: 0;
+  text-align: center;
+  text-shadow: 0 4px 0 #4b2f4f, 0 0 18px rgb(75 47 79 / 0.35);
+}
+
+.snack__count {
+  animation: thump 0.4s;
+  font-size: 150px;
+  line-height: 1;
+  top: 26%;
+}
+
+.snack__pop {
+  animation: float-up 0.7s both;
+  font-size: 34px;
+  top: 34%;
+}
+
+.snack__pop--gold {
+  color: var(--sun);
+  font-size: 52px;
+}
+
+.snack__pop--storm {
+  color: #c9d4ff;
+}
+
+@keyframes thump {
+  from { scale: 1.5; }
+}
+
+@keyframes float-up {
+  from { scale: 0.6; }
+  30% { opacity: 1; scale: 1.1; }
+  to { opacity: 0; translate: 0 -50px; }
+}
+
+.snack__card {
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  left: 50%;
+  margin-left: calc(min(400px, 100vw - 32px) / -2);
+  position: absolute;
+  width: min(400px, 100vw - 32px);
+}
+
+.snack__big {
+  color: var(--berry);
+  font-family: var(--display);
+  font-size: 46px;
+  line-height: 1.1;
+}
+
+.snack__main {
+  margin-top: 6px;
+  width: 100%;
+}
+
+@media (max-height: 560px) {
+  .snack__card {
+    bottom: 8px;
+  }
+}
+
+@media (min-width: 860px) {
+  .snack__card {
+    bottom: auto;
+    left: auto;
+    margin: 0;
+    right: 7vw;
+    top: 50%;
+    translate: 0 -50%;
+  }
+}
