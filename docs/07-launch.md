@@ -8,6 +8,7 @@
 | Sentry | Vue 프로젝트 생성 | `NUXT_PUBLIC_SENTRY_DSN` |
 | 도메인 | 배포 주소 확정 | `NUXT_PUBLIC_SITE_URL` |
 | 토스페이먼츠 | 가맹점 가입 → 개발자센터에서 API 키 확인 (먼저 `test_` 키로 확인) | `NUXT_PUBLIC_TOSS_CLIENT_KEY`, `NUXT_TOSS_SECRET_KEY` |
+| 닫아둔 동안의 알림 | 아래 6번 | `NUXT_PUBLIC_PUSH_KEY`, `NUXT_PUSH_PRIVATE_KEY`, `NUXT_PUSH_CONTACT`, `CRON_SECRET` |
 | 구매 영수증 서명 | 아무 긴 무작위 문자열 (`openssl rand -base64 32`) | `NUXT_PURCHASE_SIGNING_SECRET` |
 
 키가 비어 있으면 해당 기능은 꺼진 채로 동작한다. 로컬 개발은 아무 키 없이 된다.
@@ -50,3 +51,25 @@ npm run build
 ## 5. 광고
 
 사이드바 디스플레이 광고(AdSense)는 제거했다. 업무 탭처럼 보이는 화면에 광고가 뜨면 위장이 깨지기 때문이다. `public/ads.txt`는 추후 보상형 광고를 쓸 경우를 위해 남겨 두었다.
+
+## 6. 홈 화면 설치와 알림
+
+키 없이 되는 것: 홈 화면 설치(안드로이드는 버튼, 아이폰은 안내), 네트워크 없이 열기, 게임이 뒤에 켜져 있는 동안의 알림.
+
+게임을 닫아둔 동안에도 알림을 보내려면 서버가 "언제 부를지"를 기억해야 한다. 켜는 순서:
+
+1. `npm run push:keys`를 실행해 나온 두 줄을 Vercel 환경 변수에 넣는다. 한 번 정하면 바꾸지 않는다. 바꾸면 모두가 게임을 한 번 다시 열어야 알림이 이어진다.
+2. `NUXT_PUSH_CONTACT`에 `mailto:` 주소를 넣는다. 문제가 생겼을 때 Google·Apple이 연락하는 곳이다.
+3. Vercel 프로젝트의 Storage에서 Upstash Redis를 만들어 연결한다. `KV_REST_API_URL`, `KV_REST_API_TOKEN`이 자동으로 들어간다.
+4. `CRON_SECRET`에 긴 무작위 문자열을 넣는다 (`openssl rand -base64 32`).
+5. `public/privacy.html` 4번 항목이 실제 운영과 맞는지, 시행일을 확인한다. 바뀌면 7일 전에 알리기로 되어 있다.
+6. 다시 배포한다. 공개 키는 빌드할 때 들어가므로 환경 변수만 바꾸면 켜지지 않는다.
+
+보내는 시각: 무료 요금제는 하루 한 번만 실행할 수 있어 한국 시간 저녁 7시쯤 모아 보낸다. 유료 요금제에서 `NUXT_PUSH_SCHEDULE`을 `0 * * * *`로 바꾸면 친구마다 배고파진 시각에 맞춰 보낸다(받는 사람의 밤 10시~아침 9시는 피한다). 하루 한 번으로 두면 다른 시간대 이용자는 밤에 받을 수 있다.
+
+서버에 남는 것은 브라우저가 준 알림 주소와 보낼 시각뿐이다. 이름과 문구는 기기에 있고, 보내고 나면 지운다.
+
+확인할 것:
+- [ ] 안드로이드 크롬에서 설치하고, 알림을 켜고, 닫은 뒤 알림이 오는지 (`/api/push/send`를 `Authorization: Bearer <CRON_SECRET>`로 직접 불러 볼 수 있지만, 가장 이른 시각이 떠난 뒤 3시간이다)
+- [ ] 아이폰에서 홈 화면에 추가하고, 코드로 친구를 옮기고, 알림을 켜는지 (iOS 16.4 이상)
+- [ ] 한 번 실행에서 `isFinished`가 `false`로 나오면 시간 안에 다 못 보낸 것이다. 더 자주 실행한다.

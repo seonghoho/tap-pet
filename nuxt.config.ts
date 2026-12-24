@@ -33,6 +33,8 @@ export default defineNuxtConfig({
     head: {
       title: 'Tab Pet',
       link: [
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'apple-touch-icon', href: '/app/apple-180.png' },
         { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
         { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
         { rel: 'preconnect', href: 'https://cdn.jsdelivr.net', crossorigin: '' },
@@ -41,6 +43,7 @@ export default defineNuxtConfig({
       meta: [
         { name: 'description', content: description },
         { name: 'theme-color', content: '#7ccbff' },
+        { name: 'apple-mobile-web-app-title', content: 'Tab Pet' },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'Tab Pet' },
         { property: 'og:title', content: 'Tab Pet · 탭 한 칸에 사는 작은 친구' },
@@ -58,6 +61,19 @@ export default defineNuxtConfig({
     '/ui/**': { headers: { 'cache-control': PICTURES } },
     '/pets/**': { headers: { 'cache-control': PICTURES } },
   },
+  nitro: {
+    vercel: {
+      functions: { maxDuration: 60 },
+      // Sends the "come see me" notifications that are due (19:00 in Korea). Vercel's free plan
+      // allows one run a day; on a paid plan '0 * * * *' reaches people at their own best time.
+      config: {
+        version: 3,
+        crons: process.env.NUXT_PUBLIC_PUSH_KEY
+          ? [{ path: '/api/push/send', schedule: process.env.NUXT_PUSH_SCHEDULE || '0 10 * * *' }]
+          : [],
+      },
+    },
+  },
   typescript: {
     strict: true,
   },
@@ -65,6 +81,9 @@ export default defineNuxtConfig({
     // Server-only secrets for purchases. Without them the shop shows "coming soon".
     tossSecretKey: process.env.NUXT_TOSS_SECRET_KEY ?? '',
     purchaseSigningSecret: process.env.NUXT_PURCHASE_SIGNING_SECRET ?? '',
+    // Notifications while the game is closed. See docs/07-launch.md.
+    pushPrivateKey: process.env.NUXT_PUSH_PRIVATE_KEY ?? '',
+    pushContact: process.env.NUXT_PUSH_CONTACT ?? '',
     // All optional: without a key the matching integration stays off. See .env.example.
     public: {
       tossClientKey: process.env.NUXT_PUBLIC_TOSS_CLIENT_KEY ?? '',
@@ -72,6 +91,7 @@ export default defineNuxtConfig({
       appEnv: process.env.NUXT_PUBLIC_APP_ENV ?? 'development',
       posthogKey: process.env.NUXT_PUBLIC_POSTHOG_KEY ?? '',
       posthogHost: process.env.NUXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
+      pushKey: process.env.NUXT_PUBLIC_PUSH_KEY ?? '',
       sentryDsn: process.env.NUXT_PUBLIC_SENTRY_DSN ?? '',
     },
   },

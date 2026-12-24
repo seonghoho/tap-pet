@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Tab Pet",
+  "short_name": "Tab Pet",
+  "description": "A tiny friend who lives in your tab.",
+  "start_url": "/?utm_source=homescreen",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#7ccbff",
+  "theme_color": "#7ccbff",
+  "icons": [
+    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

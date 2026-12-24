@@ -12,6 +12,7 @@ import { pickVoiceLine } from '~/utils/petVoice'
 import { resolveThemeId } from '~/utils/theme'
 import { GAME_RECORD_KEY, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
 import { type Challenge, readChallenge, readInviteSpecies, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
+import type { CareNotificationContent } from '~/composables/useCareNotifications'
 import type { Celebration } from '~/components/CelebrationCard.vue'
 import type { RoundOutcome, RoundWorld } from '~/components/SnackGame.vue'
 
@@ -74,6 +75,8 @@ onMounted(() => {
   pet.restorePet()
   void purchases.handleCheckoutReturn()
   seenStreak = pet.streakInfo.value?.current ?? 0
+  const openedFrom = new URLSearchParams(window.location.search).get('utm_source')
+  if (openedFrom === 'homescreen' || openedFrom === 'push') trackEvent('app_opened', { from: openedFrom })
   invitedSpecies.value = readInviteSpecies(window.location.search)
   if (invitedSpecies.value) {
     trackEvent('invite_landed', { species: invitedSpecies.value, has_pet: Boolean(pet.petState.value) })
@@ -202,21 +205,18 @@ useCareNotifications({
   settings: effectiveSettings,
   isDocumentVisible,
   iconUrl: faviconDataUrl,
-  getContent: (status) => {
-    const settings = effectiveSettings.value
-    if (settings.titleMode === 'disguise') {
-      return {
-        title: getDisguiseTitleValue(settings.disguiseTitleId, locale.value, settings.customDisguiseTitle),
-        body: messages.value.notifications.disguisedBody,
-      }
-    }
-
-    return {
-      title: currentPet.value?.name ?? messages.value.app.name,
-      body: messages.value.status.messages[status],
-    }
+  getContent: getNotificationContent,
+  onShown: (status) => {
+    trackEvent('notification_shown', { status })
+    // It has called already; leaving plans the next one.
+    push.cancel()
   },
-  onShown: (status) => trackEvent('notification_shown', { status }),
+})
+const push = usePush({
+  isOn: computed(() => Boolean(currentPet.value) && effectiveSettings.value.careNotifications === true),
+  pet: currentPet,
+  icon: computed(() => (effectiveSettings.value.titleMode === 'disguise' ? undefined : '/app/icon-192.png')),
+  getContent: getNotificationContent,
 })
 
 watch(
@@ -485,6 +485,21 @@ function handleSettingsUpdate(settings: Partial<PetSettings>): void {
   }
 }
 
+function getNotificationContent(status: PetStatus): CareNotificationContent {
+  const settings = effectiveSettings.value
+  if (settings.titleMode === 'disguise') {
+    return {
+      title: getDisguiseTitleValue(settings.disguiseTitleId, locale.value, settings.customDisguiseTitle),
+      body: messages.value.notifications.disguisedBody,
+    }
+  }
+
+  return {
+    title: currentPet.value?.name ?? messages.value.app.name,
+    body: messages.value.status.messages[status],
+  }
+}
+
 function handleImportBackup(code: string): boolean {
   const purchases = pet.importPetBackup(code)
   const ok = purchases !== null
@@ -540,6 +555,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :invited-species="invitedSpecies"
           :unreadable="pet.unreadableSave.value"
           :dare="challenge ? messages.minigame.dareAdopt.replace('{name}', challenge.name || messages.minigame.someone).replace('{score}', String(challenge.score)) : undefined"
+          :import-backup="handleImportBackup"
           @browse="browsing = $event"
           @select="handleSpeciesSelect"
           @update-settings="handleSettingsUpdate"
@@ -593,7 +609,12 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
             <p>{{ messages.returnReport.elapsed[pet.returnReport.value.bucket] }}</p>
             <strong>{{ messages.returnReport.status[pet.returnReport.value.status].replace('{name}', currentPet.name) }}</strong>
           </section>
-          <PinTip v-else-if="currentPet.growth.exp > 0 || currentPet.growth.level > 1" />
+          <PinTip
+            v-else-if="currentPet.growth.exp > 0 || currentPet.growth.level > 1"
+            :notifies="effectiveSettings.careNotifications === true"
+            @update-settings="handleSettingsUpdate"
+            @how-to-install="openSheet('settings')"
+          />
         </div>
 
         <CareDock

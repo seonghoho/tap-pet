@@ -22,6 +22,8 @@ const { copyText } = useClipboard()
 const shop = useEntitlements()
 const { isOn: isSoundOn, setSound } = useSound()
 const analyticsConsent = useAnalyticsConsent()
+const { isApple, isInstalled } = useInstall()
+const hasPush = isPushConfigured()
 
 const draftName = ref(props.name)
 const notificationNotice = ref('')
@@ -68,15 +70,11 @@ async function setNotifications(event: Event): Promise<void> {
     emit('updateSettings', { careNotifications: false })
     return
   }
-  if (!isNotificationSupported()) {
+  const answer = await askToNotify()
+  if (answer !== 'granted') {
+    const { denied, unsupported, unsupportedApple } = messages.value.notifications
     input.checked = false
-    notificationNotice.value = messages.value.notifications.unsupported
-    return
-  }
-  const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
-  if (permission !== 'granted') {
-    input.checked = false
-    notificationNotice.value = messages.value.notifications.denied
+    notificationNotice.value = answer === 'denied' ? denied : isApple.value && !isInstalled.value ? unsupportedApple : unsupported
     return
   }
   emit('updateSettings', { careNotifications: true })
@@ -98,6 +96,8 @@ function importCode(): void {
 </script>
 
 <template>
+  <InstallCard :backup-code="backupCode" />
+
   <section class="card">
     <label class="field">
       <span>{{ messages.settings.petName }}</span>
@@ -169,7 +169,7 @@ function importCode(): void {
   <section class="card">
     <label class="toggle">
       <input type="checkbox" :checked="settings.careNotifications === true" @change="setNotifications">
-      <span>{{ messages.notifications.toggle }}<small>{{ messages.notifications.hint }}</small></span>
+      <span>{{ messages.notifications.toggle }}<small>{{ hasPush ? messages.notifications.hintPush : messages.notifications.hint }}</small></span>
     </label>
     <p v-if="notificationNotice" class="card__warning" role="status">{{ notificationNotice }}</p>
     <label class="toggle">

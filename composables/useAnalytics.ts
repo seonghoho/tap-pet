@@ -27,7 +27,10 @@ export type AnalyticsEvents = {
   celebration_shown: { kind: 'level' | 'streak', value: number }
   backup_exported: Record<string, never>
   backup_imported: { ok: boolean }
-  pin_tip_dismissed: Record<string, never>
+  pin_tip_dismissed: { tip: 'install' | 'notify' | 'send' | 'pin' }
+  install_prompted: { result: 'accepted' | 'dismissed' }
+  app_installed: Record<string, never>
+  app_opened: { from: 'homescreen' | 'push' }
   send_to_desktop: { result: 'shared' | 'copied' }
   pet_patted: Record<string, never>
   shop_viewed: { source: 'closet' }
