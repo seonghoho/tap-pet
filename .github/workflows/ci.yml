@@ -25,8 +25,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    # Same image that made the *-linux.png baselines (see update-snapshots.yml), so fonts and
-    # rendering match. Keep the tag in step with @playwright/test in package-lock.json.
+    # Browsers come preinstalled in this image. Keep the tag in step with @playwright/test in
+    # package-lock.json.
     container: mcr.microsoft.com/playwright:v1.59.1-noble
     steps:
       - uses: actions/checkout@v4

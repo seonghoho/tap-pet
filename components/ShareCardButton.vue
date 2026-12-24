@@ -14,7 +14,7 @@ const props = defineProps<{
   highlight?: string
   // Where the share started, for analytics.
   source?: 'panel' | 'celebration'
-  // Visual variant: the celebration card uses the big coral button.
+  // Visual variant: the celebration card uses the main button.
   primary?: boolean
   label?: string
 }>()
@@ -86,7 +86,7 @@ async function share(): Promise<void> {
 
 <template>
   <div class="share-card">
-    <button class="share-card__button" :class="{ 'primary-button': primary }" type="button" :disabled="isMaking" @click="share">
+    <button class="button" :class="{ 'button--main': primary }" type="button" :disabled="isMaking" @click="share">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path
           d="M12 15V4m0 0L8 8m4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"

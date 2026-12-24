@@ -104,29 +104,29 @@ describe('getTabPresentation', () => {
 
 describe('getFaviconSvg', () => {
   it('returns valid SVG markup for each species', () => {
-    expect(getFaviconSvg('cat', 'happy', 'system')).toMatch(/^<svg[\s\S]*<\/svg>$/)
-    expect(getFaviconSvg('dog', 'sleepy', 'light')).toMatch(/^<svg[\s\S]*<\/svg>$/)
-    expect(getFaviconSvg('hedgehog', 'excited', 'dark')).toMatch(/^<svg[\s\S]*<\/svg>$/)
-    expect(getFaviconSvg('rabbit', 'happy', 'system')).toMatch(/^<svg[\s\S]*<\/svg>$/)
-    expect(getFaviconSvg('penguin', 'hungry', 'light')).toMatch(/^<svg[\s\S]*<\/svg>$/)
-    expect(getFaviconSvg('hamster', 'dirty', 'dark')).toMatch(/^<svg[\s\S]*<\/svg>$/)
+    expect(getFaviconSvg('cat', 'happy')).toMatch(/^<svg[\s\S]*<\/svg>$/)
+    expect(getFaviconSvg('dog', 'sleepy')).toMatch(/^<svg[\s\S]*<\/svg>$/)
+    expect(getFaviconSvg('hedgehog', 'excited')).toMatch(/^<svg[\s\S]*<\/svg>$/)
+    expect(getFaviconSvg('rabbit', 'happy')).toMatch(/^<svg[\s\S]*<\/svg>$/)
+    expect(getFaviconSvg('penguin', 'hungry')).toMatch(/^<svg[\s\S]*<\/svg>$/)
+    expect(getFaviconSvg('hamster', 'dirty')).toMatch(/^<svg[\s\S]*<\/svg>$/)
   })
 
   it('produces different output for different statuses', () => {
-    const happy = getFaviconSvg('cat', 'happy', 'light')
-    const sad = getFaviconSvg('cat', 'sleepy', 'light')
+    const happy = getFaviconSvg('cat', 'happy')
+    const sad = getFaviconSvg('cat', 'sleepy')
 
     expect(happy).not.toBe(sad)
   })
 
   it('adds the visible favicon accent reward at level 3', () => {
-    const lockedSvg = getFaviconSvg('cat', 'happy', 'light', { level: 2 })
-    const unlockedSvg = getFaviconSvg('cat', 'happy', 'light', { level: 3 })
+    const lockedSvg = getFaviconSvg('cat', 'happy', { level: 2 })
+    const unlockedSvg = getFaviconSvg('cat', 'happy', { level: 3 })
 
     expect(unlockedSvg).not.toBe(lockedSvg)
     expect(lockedSvg).not.toContain('data-unlock="favicon-bright-accent"')
     expect(unlockedSvg).toContain('data-unlock="favicon-bright-accent"')
-    expect(unlockedSvg).toContain('fill="#ffd25e"')
+    expect(unlockedSvg).toContain('fill="#ffcb2e"')
   })
 })
 

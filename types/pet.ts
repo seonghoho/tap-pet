@@ -186,27 +186,3 @@ export type DisguiseTitlePreset = {
   // Part of the work-title pack; selectable once that pack is owned.
   premium?: boolean
 }
-
-export type PetTheme = {
-  id: ThemeId
-  name: string
-  description: string
-  premium: boolean
-  colors: {
-    background: string
-    surface: string
-    surfaceStrong: string
-    border: string
-    text: string
-    muted: string
-    accent: string
-    accentText: string
-    warning: string
-    success: string
-    statFillStart: string
-    statFillEnd: string
-    petBase: string
-    petContrast: string
-  }
-  statusColors: Record<PetStatus, string>
-}

@@ -1,0 +1,184 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { GameStage, Insets, StageMode } from '~/game/stage'
+import type { PetAction, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
+
+// The 3D world behind the whole interface. Three.js loads only in the browser; until it is
+// ready (or when WebGL is missing) a still picture of the same friend stands in.
+const props = withDefaults(defineProps<{
+  mode: StageMode
+  species: PetSpecies
+  status: PetStatus
+  action?: PetAction | null
+  outfit?: PetOutfitId | null
+  name?: string
+  unlocks?: readonly PetLevelUnlockId[]
+  night?: boolean
+  insets: Insets
+  label: string
+}>(), {
+  action: null,
+  outfit: null,
+  name: '',
+  unlocks: () => [],
+  night: false,
+})
+
+const emit = defineEmits<{
+  pet: []
+  swipe: [direction: 1 | -1]
+}>()
+
+const { messages } = useLocale()
+const canvas = ref<HTMLCanvasElement | null>(null)
+const bubble = ref<HTMLElement | null>(null)
+const isLive = ref(false)
+const isUnsupported = ref(false)
+const stillStyle = computed(() => ({
+  top: `${props.insets.top}px`,
+  right: `${props.insets.right}px`,
+  bottom: `${props.insets.bottom}px`,
+  left: `${props.insets.left}px`,
+}))
+
+let stage: GameStage | null = null
+let gone = false
+let frame = 0
+let motionQuery: MediaQueryList | null = null
+let press: { id: number, x: number, y: number, lastX: number, moved: boolean, onPet: boolean } | null = null
+
+onMounted(async () => {
+  try {
+    const { GameStage, supportsWebGL } = await import('~/game/stage')
+    if (gone || !canvas.value) return
+    if (!supportsWebGL()) throw new Error('WebGL2 is not available.')
+
+    motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    stage = new GameStage(canvas.value)
+    stage.setStill(motionQuery.matches)
+    motionQuery.addEventListener('change', syncMotion)
+    syncAll()
+    stage.start()
+    window.addEventListener('resize', resize)
+    window.addEventListener('pointermove', follow, { passive: true })
+    followBubble()
+    isLive.value = true
+  } catch {
+    stage?.dispose()
+    stage = null
+    isUnsupported.value = true
+  }
+})
+
+onBeforeUnmount(() => {
+  gone = true
+  cancelAnimationFrame(frame)
+  window.removeEventListener('resize', resize)
+  window.removeEventListener('pointermove', follow)
+  motionQuery?.removeEventListener('change', syncMotion)
+  stage?.dispose()
+  stage = null
+})
+
+function syncAll(): void {
+  if (!stage) return
+  stage.setInsets(props.insets)
+  stage.setNight(props.night)
+  stage.setMood(props.status)
+  stage.setHome(props.name, new Set(props.unlocks))
+  stage.setOutfit(props.outfit)
+  stage.setPet(props.species)
+  stage.setMode(props.mode)
+}
+
+watch(() => props.mode, (mode) => stage?.setMode(mode))
+watch(() => props.species, (species) => stage?.setPet(species))
+watch(() => props.status, (status) => stage?.setMood(status))
+watch(() => props.action, (action) => stage?.setAction(action))
+watch(() => props.outfit, (outfit) => stage?.setOutfit(outfit))
+watch(() => props.night, (night) => stage?.setNight(night))
+watch(() => props.insets, (insets) => stage?.setInsets(insets), { deep: true })
+watch(() => [props.name, props.unlocks.join()], () => stage?.setHome(props.name, new Set(props.unlocks)))
+
+function syncMotion(event: MediaQueryListEvent): void {
+  stage?.setStill(event.matches)
+}
+
+function resize(): void {
+  stage?.resize()
+}
+
+function follow(event: PointerEvent): void {
+  if (event.pointerType === 'mouse') stage?.lookAt(event.clientX, event.clientY)
+}
+
+// Pins whatever is in the slot (speech, reward pops) over the pet's head.
+function followBubble(): void {
+  frame = requestAnimationFrame(followBubble)
+  if (!stage || !bubble.value) return
+  const { x, y } = stage.headOnScreen()
+  const half = bubble.value.offsetWidth / 2 + 12
+  const free = { left: props.insets.left + half, right: window.innerWidth - props.insets.right - half }
+  const left = Math.min(Math.max(x, free.left), Math.max(free.left, free.right))
+  const top = Math.max(y, props.insets.top + bubble.value.offsetHeight)
+  bubble.value.style.transform = `translate(-50%, -100%) translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
+}
+
+function down(event: PointerEvent): void {
+  canvas.value?.setPointerCapture(event.pointerId)
+  press = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    lastX: event.clientX,
+    moved: false,
+    onPet: stage?.hits(event.clientX, event.clientY) ?? false,
+  }
+}
+
+function move(event: PointerEvent): void {
+  if (!press || press.id !== event.pointerId) return
+  if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) press.moved = true
+  if (press.moved) stage?.drag(event.clientX - press.lastX)
+  press.lastX = event.clientX
+}
+
+function up(event: PointerEvent): void {
+  if (!press || press.id !== event.pointerId) return
+  if (press.onPet && !press.moved) stroke()
+  press = null
+}
+
+function stroke(): void {
+  stage?.stroke()
+  emit('pet')
+}
+
+defineExpose({
+  stroke,
+  cheer: () => stage?.cheer(),
+  celebrateCare: () => stage?.celebrateCare(),
+})
+</script>
+
+<template>
+  <div class="world" :class="{ 'world--live': isLive }" :data-live="isLive">
+    <canvas
+      ref="canvas"
+      class="world__canvas"
+      role="img"
+      :aria-label="label"
+      @pointerdown="down"
+      @pointermove="move"
+      @pointerup="up"
+      @pointercancel="press = null"
+    />
+    <div v-if="!isLive" class="world__still" :style="stillStyle">
+      <img :src="`/pets/${species}.webp`" alt="" @click="emit('pet')">
+      <p v-if="isUnsupported">{{ messages.game.noWebgl }}</p>
+    </div>
+    <div ref="bubble" class="world__bubble" :class="{ 'world__bubble--still': !isLive }">
+      <slot />
+    </div>
+  </div>
+</template>

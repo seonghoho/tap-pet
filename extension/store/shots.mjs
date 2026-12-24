@@ -1,7 +1,7 @@
 // Renders Chrome Web Store images from the real popup:
 // screenshots (1280×800) and the small promo tile (440×280), in Korean and English.
 // Usage: npm run build:extension && node extension/store/shots.mjs
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
@@ -35,7 +35,8 @@ mkdirSync(outdir, { recursive: true })
 
 for (const [locale, copy] of Object.entries(COPY)) {
   const context = await chromium.launchPersistentContext('', {
-    channel: 'chromium',
+    executablePath: process.env.CHROMIUM_PATH,
+    ...(process.env.CHROMIUM_PATH ? {} : { channel: 'chromium' }),
     locale,
     colorScheme: 'light',
     deviceScaleFactor: 2,
@@ -51,8 +52,9 @@ for (const [locale, copy] of Object.entries(COPY)) {
 
     await popup.locator('.adopt__name').fill(copy.adoptName)
     await popup.locator('.adopt__name').blur()
+    await popup.waitForTimeout(2500) // Let the 3D friend land on the podium.
     const adoptShot = await popup.locator('main').screenshot()
-    const tileArt = await popup.locator('.adopt__option').nth(5).locator('svg').evaluate((node) => node.outerHTML)
+    const tileArt = `data:image/webp;base64,${readFileSync(resolve(here, '../../public/pets/hamster.webp')).toString('base64')}`
 
     await popup.locator('.adopt__option').nth(5).click()
     await popup.locator('.adopt__name').fill(copy.name)
@@ -60,6 +62,7 @@ for (const [locale, copy] of Object.entries(COPY)) {
     await popup.locator('.action').nth(0).click()
     await popup.locator('.action').nth(1).click()
     await popup.mouse.move(0, 0) // No hover lift on the last button clicked.
+    await popup.waitForTimeout(2600)
     const careShot = await popup.locator('main').screenshot()
 
     await worker.evaluate(async (entitlements) => {
@@ -72,6 +75,7 @@ for (const [locale, copy] of Object.entries(COPY)) {
       // Keep the store shot about outfits: hide the backup section below the picker.
       document.querySelectorAll('.more > :not(summary, .outfits)').forEach((node) => node.remove())
     })
+    await popup.waitForTimeout(2500)
     const outfitShot = await popup.locator('main').screenshot()
 
     const stage = await context.newPage()
@@ -93,55 +97,44 @@ for (const [locale, copy] of Object.entries(COPY)) {
 
 console.log(`Store images ready: ${outdir}`)
 
-// The frame around the popup uses the website's look: dotted wallpaper, rounded Jua
-// headings, sticker outlines. (Jua is fetched while rendering; the extension itself
-// still makes no network requests.)
+// The frame around the popup uses the game's look: sky, a grassy hill and doughy type.
+// (The font is fetched while rendering; the extension itself makes no network requests.)
 function base(body) {
   return `<!doctype html><meta charset="utf-8">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=block">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=block">
   <style>
     * { box-sizing: border-box; margin: 0; }
     body {
-      background:
-        radial-gradient(#f6dcc0 2.4px, transparent 2.8px) 0 0 / 34px 34px,
-        radial-gradient(#f6dcc0 2.4px, transparent 2.8px) 17px 17px / 34px 34px,
-        #fdf1e2;
-      color: #2a2420;
+      background: linear-gradient(#7ccbff, #c4ebff 55%, #fff4dc);
+      color: #4b2f4f;
       font-family: -apple-system, "Apple SD Gothic Neo", "Pretendard", system-ui, sans-serif;
       height: 100vh;
-      letter-spacing: -0.02em;
       overflow: hidden;
+      word-break: keep-all;
     }
-    h1 { font-family: "Jua", -apple-system, "Apple SD Gothic Neo", sans-serif; font-weight: 400; letter-spacing: 0; }
-    .floor { background: #ecc49a; border-top: 4px solid #4a3934; bottom: 0; height: 22%; left: 0; position: fixed; right: 0; }
-  </style>${body}`
-}
-
-// Keep the red dot glued to the last word so it never wraps onto a line of its own.
-function withDot(title) {
-  return title.replace(/(\S+)$/, '<span style="white-space: nowrap">$1<span class="dot"></span></span>')
+    h1 { font-family: "Bagel Fat One", sans-serif; font-weight: 400; }
+    .hill { background: #a4dc78; border-radius: 50%; bottom: -46vh; height: 70vh; left: -10%; position: fixed; width: 120%; }
+  </style><div class="hill"></div>${body}`
 }
 
 function screenshotPage([title, lead], shot) {
   return base(`<style>
     .wrap { align-items: center; display: grid; gap: 72px; grid-template-columns: 1fr 380px; height: 100%; padding: 0 120px; position: relative; }
-    h1 { font-size: 60px; line-height: 1.2; }
-    p { color: #6f625a; font-size: 25px; line-height: 1.55; margin-top: 22px; white-space: pre-line; }
-    .dot { background: #ff6b4a; border: 3px solid #4a3934; border-radius: 50%; display: inline-block; height: 20px; margin-left: 8px; vertical-align: super; width: 20px; }
-    .popup { background: #f5f1ea; border: 4px solid #4a3934; border-radius: 26px; box-shadow: 0 8px 0 #4a3934; max-height: 690px; overflow: hidden; }
+    h1 { font-size: 62px; line-height: 1.2; }
+    p { font-size: 25px; font-weight: 600; line-height: 1.55; margin-top: 22px; white-space: pre-line; }
+    .popup { background: #fffdf8; border-radius: 30px; box-shadow: 0 24px 60px rgb(60 30 70 / .28); justify-self: center; max-height: 720px; overflow: hidden; }
     .popup img { display: block; width: 340px; }
-    .popup-wrap { display: grid; justify-items: center; }
-  </style><div class="floor"></div><div class="wrap">
-    <div><h1>${withDot(title)}</h1><p>${lead}</p></div>
-    <div class="popup-wrap"><div class="popup"><img src="data:image/png;base64,${shot.toString('base64')}"></div></div>
+  </style><div class="wrap">
+    <div><h1>${title}</h1><p>${lead}</p></div>
+    <div class="popup"><img src="data:image/png;base64,${shot.toString('base64')}"></div>
   </div>`)
 }
 
 function tilePage([title, lead], art) {
   return base(`<style>
-    .tile { align-items: center; display: grid; gap: 14px; grid-template-columns: 180px 1fr; height: 100%; padding: 0 30px; position: relative; }
-    .art svg { display: block; height: 180px; width: 180px; }
-    h1 { font-size: 46px; }
-    p { color: #6f625a; font-size: 19px; font-weight: 700; line-height: 1.4; margin-top: 6px; }
-  </style><div class="floor"></div><div class="tile"><div class="art">${art}</div><div><h1>${title}</h1><p>${lead}</p></div></div>`)
+    .tile { align-items: center; display: grid; grid-template-columns: 210px 1fr; height: 100%; padding: 0 22px; position: relative; }
+    img { width: 210px; }
+    h1 { font-size: 50px; }
+    p { font-size: 19px; font-weight: 700; line-height: 1.4; margin-top: 4px; }
+  </style><div class="tile"><img src="${art}" alt=""><div><h1>${title}</h1><p>${lead}</p></div></div>`)
 }

@@ -29,11 +29,12 @@ export type AnalyticsEvents = {
   pin_tip_dismissed: Record<string, never>
   send_to_desktop: { result: 'shared' | 'copied' }
   pet_patted: Record<string, never>
-  shop_viewed: { source: 'growth' | 'settings' }
+  shop_viewed: { source: 'closet' }
   checkout_started: { product: ShopProductId }
   purchase_completed: { product: ShopProductId, amount: number }
   purchase_failed: { code: string }
   purchase_restored: { ok: boolean }
+  outfit_tried: { outfit: PetOutfitId }
   outfit_changed: { outfit: PetOutfitId | 'none' }
 }
 

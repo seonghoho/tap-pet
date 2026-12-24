@@ -15,13 +15,15 @@
     "test:e2e:ui": "playwright test --ui",
     "build:extension": "node extension/build.mjs",
     "pack:extension": "node extension/pack.mjs",
-    "store:images": "npm run build:extension && node extension/store/shots.mjs"
+    "store:images": "npm run build:extension && node extension/store/shots.mjs",
+    "sprites": "node tools/render-sprites.mjs"
   },
   "dependencies": {
     "@sentry/vue": "^11.6.0",
     "@tosspayments/tosspayments-sdk": "^2.9.0",
     "nuxt": "^3.17.7",
     "posthog-js": "^1.438.5",
+    "three": "^0.180.0",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
   },
@@ -29,6 +31,7 @@
     "@playwright/test": "^1.49.0",
     "@types/chrome": "^0.3.4",
     "@types/node": "^25.6.0",
+    "@types/three": "^0.180.0",
     "typescript": "^5.8.3",
     "vitest": "^3.1.4",
     "vue-tsc": "^2.2.10"

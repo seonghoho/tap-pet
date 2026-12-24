@@ -1,6 +1,18 @@
-// Rasterizes SVG for the service worker, which cannot use <img> or a DOM canvas.
+import { renderPortrait } from '~/game/portrait'
+
+// Draws for the service worker, which cannot use <img>, a DOM canvas or WebGL.
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.target !== 'offscreen' || message.type !== 'rasterize') return false
+  if (message?.target !== 'offscreen') return false
+  if (message.type === 'photograph') {
+    try {
+      sendResponse(renderPortrait({ species: message.species, status: message.status, outfit: message.outfit, crop: 'head', size: 64 }))
+    } catch {
+      sendResponse(null) // No WebGL here: the icon stays undressed.
+    }
+
+    return false
+  }
+  if (message.type !== 'rasterize') return false
 
   void rasterize(message.svg as string, message.sizes as number[]).then(sendResponse)
 

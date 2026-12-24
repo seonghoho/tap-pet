@@ -29,4 +29,5 @@ await build({
 })
 
 cpSync(resolve(here, 'static'), outdir, { recursive: true })
+for (const folder of ['ui', 'pets']) cpSync(resolve(root, 'public', folder), resolve(outdir, folder), { recursive: true })
 console.log(`Extension ready: ${outdir}`)

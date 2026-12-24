@@ -5,7 +5,6 @@ import { confirmPurchase, restorePurchase, signEntitlement, type TossFetch } fro
 import { decodePetBackupWithPurchases, encodePetBackup } from '~/utils/petBackup'
 import { mergeEntitlements, normalizeEntitlements, ownsProduct } from '~/utils/entitlements'
 import { createInitialPetState } from '~/utils/petFactory'
-import { renderPetArtSvg } from '~/utils/petArt'
 
 const SECRETS = { secretKey: 'test_sk_dummy', signingSecret: 'signing-secret' }
 
@@ -30,14 +29,6 @@ describe('shop catalog', () => {
       'sprint-board',
       'client-notes',
     ])
-  })
-
-  it('draws every outfit on the pet', () => {
-    for (const outfit of ['party-hat', 'ribbon', 'scarf', 'glasses'] as const) {
-      expect(renderPetArtSvg({ species: 'cat', status: 'happy', outfit })).not.toBe(
-        renderPetArtSvg({ species: 'cat', status: 'happy' }),
-      )
-    }
   })
 })
 

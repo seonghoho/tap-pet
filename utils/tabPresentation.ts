@@ -8,9 +8,9 @@ import {
 import { DEFAULT_THEME_ID } from '~/constants/themes'
 import { DEFAULT_LOCALE } from '~/constants/i18n'
 import type { AppLocale } from '~/types/i18n'
-import type { DisguiseTitleId, PetOutfitId, PetSettings, PetSpecies, PetStatus, ThemeId } from '~/types/pet'
+import type { DisguiseTitleId, PetSettings, PetSpecies, PetStatus, ThemeId } from '~/types/pet'
 import { getAvailableLevelUnlocks } from '~/utils/petLevelUnlocks'
-import { petNeedsCare, renderPetArtSvg } from '~/utils/petArt'
+import { petNeedsCare, renderPetIconSvg } from '~/utils/petArt'
 
 export type TabPresentation = {
   title: string
@@ -63,12 +63,13 @@ export function getTabPresentation(input: {
   themeId?: ThemeId
   disguiseTitleId?: DisguiseTitleId
   level?: number
+  // Rendered face wearing the current outfit, once it is ready.
+  face?: string | null
 }): TabPresentation {
   const species = input.species ?? 'cat'
   const status = input.status ?? 'happy'
   const locale = input.locale ?? DEFAULT_LOCALE
   const settings = getPresentationSettings(input)
-  const themeId = input.themeId ?? settings.themeId
 
   return {
     title: getTabTitle({
@@ -77,30 +78,27 @@ export function getTabPresentation(input: {
       locale,
       isDocumentVisible: input.isDocumentVisible ?? false,
     }),
-    faviconSvg: getFaviconSvg(species, status, themeId, { level: input.level, outfit: settings.outfit }),
+    faviconSvg: getFaviconSvg(species, status, { level: input.level, face: input.face }),
   }
 }
 
 export function getFaviconSvg(
   species: PetSpecies,
   status: PetStatus,
-  _themeId: ThemeId,
   options: {
     level?: number
-    outfit?: PetOutfitId | null
+    face?: string | null
   } = {},
 ): string {
   const hasBrightAccent = getAvailableLevelUnlocks(options.level ?? 1).some(
     (unlock) => unlock.id === 'favicon-bright-accent',
   )
 
-  return renderPetArtSvg({
+  return renderPetIconSvg({
     species,
     status,
-    variant: 'icon',
-    idPrefix: 'tab-pet-favicon',
     accentBoost: hasBrightAccent,
-    outfit: options.outfit,
+    face: options.face,
   })
 }
 
