@@ -2353,6 +2353,101 @@ textarea:focus {
   filter: brightness(0) invert(1);
 }
 
+.album {
+  display: grid;
+  gap: 14px 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 4px 4px 8px;
+}
+
+/* A photograph with a wide lower edge to write on, light on either theme. */
+.album__page {
+  --photo: #ffe3ec;
+  align-content: start;
+  background: #fffdf8;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgb(60 30 70 / 0.18);
+  color: #43264f;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 8px 8px 12px;
+  position: relative;
+  overflow-wrap: anywhere;
+  rotate: -1.2deg;
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.album__page:nth-child(even) {
+  rotate: 1.4deg;
+}
+
+.album__page--nature { --photo: #dff3d2; }
+.album__page--level { --photo: #fff0b8; }
+.album__page--streak { --photo: #ffe0c4; }
+.album__page--season { --photo: #d5ecff; }
+
+.album__page .photo {
+  background: var(--photo);
+  border-radius: 6px;
+  margin-bottom: 6px;
+  padding: 6px 10px 0;
+  width: 100%;
+}
+
+.album__mark {
+  height: 38px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 38px;
+}
+
+.album__page strong {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.album__page time,
+.album__page small {
+  color: #7d6186;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.album__page--next {
+  background: none;
+  border: 2px dashed var(--line);
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.album__page--next small {
+  color: var(--ink-soft);
+}
+
+.album__page--next .photo {
+  background: none;
+  filter: brightness(0);
+  opacity: 0.16;
+}
+
+[data-theme="dark"] .album__page--next .photo {
+  filter: brightness(0) invert(1);
+}
+
+.celebration__album {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .friend-offer {
   display: grid;
   grid-template-columns: 76px minmax(0, 1fr);

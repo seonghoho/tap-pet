@@ -51,6 +51,7 @@ import { callFriend, getIslandLevel, inviteFriend } from '~/utils/petFriends'
 import { addAffinityExp, addLevelExp, getAffinityLevel, getAffinityProgress, getLevelProgress } from '~/utils/petGrowth'
 import { getActiveSeason, stampSeason } from '~/utils/petSeason'
 import { addCoins, buyDecor, getLevelUpCoins, takeVisitGift, toggleDecor } from '~/utils/petIsland'
+import { rememberChanges } from '~/utils/petMemory'
 import { type PetLevelUnlock, getLevelUnlocksForTransition } from '~/utils/petLevelUnlocks'
 import {
   getPetPersonalityBonus,
@@ -260,6 +261,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
           ...draftSettings.value,
         },
       }),
+      null,
     )
   }
 
@@ -614,10 +616,9 @@ export function usePetStore(options: PetStoreOptions = {}) {
     dailyGoalRewardFeedbackState.value = null
     actionLimitRewardFeedbackState.value = null
     startLiveDecay(importedAt)
-    commitState({
-      ...imported,
-      stats: applyOfflineDecay(imported.stats, imported.lastUpdatedAt, importedAt),
-    })
+    const moved = { ...imported, stats: applyOfflineDecay(imported.stats, imported.lastUpdatedAt, importedAt) }
+    // Moving browsers is not a special day of its own.
+    commitState(moved, moved)
 
     return backup.entitlements
   }
@@ -689,11 +690,11 @@ export function usePetStore(options: PetStoreOptions = {}) {
     })
   }
 
-  function commitState(nextState: PetState): void {
+  function commitState(nextState: PetState, before: PetState | null = petState.value): void {
     const currentTime = Date.now()
     now.value = currentTime
     const committedState: PetState = {
-      ...nextState,
+      ...rememberChanges(before, nextState, currentTime),
       lastUpdatedAt: currentTime,
     }
 

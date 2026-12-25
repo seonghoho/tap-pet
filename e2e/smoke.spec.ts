@@ -596,3 +596,22 @@ test('an ordinary visit tells once how smoothly it ran, and nothing about whose 
   expect(speed).toMatchObject({ moment: 'start', mates: 0 })
   expect(speed!.fps).toBeGreaterThan(0)
 })
+
+test('a special day is kept in the album, with its date', async ({ page }) => {
+  await seedPet(page, { streak: 6 })
+  await page.goto('/')
+  await expect(page.locator('.world--live')).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: /밥 주기/ }).first().click()
+  const card = page.getByRole('dialog', { name: /7일 연속/ })
+  await expect(card).toContainText('추억 앨범에 남겼어요', { timeout: 15_000 })
+  await card.getByRole('button', { name: '좋아요' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: '성장', exact: true }).click()
+  await page.getByRole('button', { name: '추억' }).click()
+  const album = page.getByRole('list', { name: '추억' })
+  // The same care, the third one, also shows what the friend is like.
+  await expect(album.getByRole('listitem')).toHaveCount(3)
+  await expect(album.getByRole('listitem').filter({ hasText: '성격을 알게 된 날' })).toHaveCount(1)
+  const streak = album.getByRole('listitem').filter({ hasText: '7일 연속 함께한 날' })
+  await expect(streak.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/)
+})

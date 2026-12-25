@@ -21,6 +21,7 @@ export type AnalyticsEvents = {
   care_recharge_used: Record<string, never>
   daily_goal_claimed: { streak: number, goal: string, all: boolean }
   friend_invited: { species: PetSpecies, friends: number, coins_left: number }
+  album_opened: { memories: number }
   friend_called: { species: PetSpecies, friends: number }
   decor_bought: { item: string, coins_left: number }
   welcome_step: { done: 'pat' | 'care' | 'gift' }

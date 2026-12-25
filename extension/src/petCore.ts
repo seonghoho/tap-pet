@@ -12,6 +12,7 @@ import { addCoins, getLevelUpCoins } from '~/utils/petIsland'
 import { getPetStatus } from '~/utils/petStatus'
 import { canWear, stampSeason } from '~/utils/petSeason'
 import { recordStreakCare } from '~/utils/petStreak'
+import { rememberChanges } from '~/utils/petMemory'
 import { parseStoredPetState, toStoredPetState } from '~/utils/petValidation'
 
 export type CareOutcome =
@@ -34,10 +35,10 @@ export function serializePet(state: PetState): unknown {
 }
 
 export function adoptPet(species: PetSpecies, name: string, now: number): PetState {
-  return createInitialPetState(species, now, {
+  return rememberChanges(null, createInitialPetState(species, now, {
     name,
     settings: { titleMode: 'disguise' },
-  })
+  }), now)
 }
 
 export function careFor(state: PetState, action: PetAction, now: number): CareOutcome {
@@ -58,7 +59,7 @@ export function careFor(state: PetState, action: PetAction, now: number): CareOu
     lastUpdatedAt: now,
   }
 
-  return { ok: true, gainedExp: result.gainedExp, state: stampSeason(cared, now)?.state ?? cared }
+  return { ok: true, gainedExp: result.gainedExp, state: rememberChanges(state, stampSeason(cared, now)?.state ?? cared, now) }
 }
 
 export function statusOf(state: PetState, now: number): PetStatus {

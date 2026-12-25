@@ -29,6 +29,7 @@ import { createDailyGoal, normalizeDailyGoalState } from '~/utils/petDailyGoal'
 import { normalizeFriends } from '~/utils/petFriends'
 import { normalizeGrowth } from '~/utils/petGrowth'
 import { createIsland, normalizeIsland } from '~/utils/petIsland'
+import { normalizeMemories } from '~/utils/petMemory'
 import { createPetPersonalityState, normalizePetPersonalityState } from '~/utils/petPersonality'
 import { createPetSeason, normalizePetSeason } from '~/utils/petSeason'
 import { normalizePetStreak } from '~/utils/petStreak'
@@ -167,6 +168,7 @@ function parseStoredPetStateV2(value: Record<string, unknown>, now: number): Pet
     ...normalizeWelcome(value.welcome),
     ...normalizePromise(value.promise),
     ...normalizeFriends(value.friends, species, now),
+    ...normalizeMemories(value.memories),
     lastUpdatedAt,
     lastPlayedAt: normalizeTimestamp(value.lastPlayedAt, now),
   }

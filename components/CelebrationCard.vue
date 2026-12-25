@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { PetGift, PetOutfitId, PetSeasonGift, PetSpecies } from '~/types/pet'
+import { SEASON_STAMPS } from '~/constants/seasons'
+import type { PetGift, PetMemory, PetOutfitId, PetSeasonGift, PetSpecies } from '~/types/pet'
+import { getLocalDateKey } from '~/utils/petDailyGoal'
 import type { Household } from '~/utils/shareLink'
 
 // A happy moment (level up, streak milestone): the pet cheers on the island while this
@@ -19,6 +21,7 @@ const props = defineProps<{
   level: number
   streakDays: number
   outfit?: PetOutfitId | null
+  memories?: readonly PetMemory[]
   // Everyone who lives here, for the card about a new friend.
   household?: Household
 }>()
@@ -29,6 +32,18 @@ const emit = defineEmits<{
 
 const { messages } = useLocale()
 const closeButton = ref<HTMLButtonElement | null>(null)
+
+// Whether this very moment went into the album: a streak reached again does not.
+const isRemembered = computed(() => {
+  const { celebration, memories = [] } = props
+  const value = celebration.kind === 'level' ? celebration.level : celebration.kind === 'streak' ? celebration.days : undefined
+  const kind = celebration.kind === 'friend' ? 'met' : celebration.kind
+  const today = getLocalDateKey()
+
+  if (celebration.kind === 'season' && celebration.stamps < SEASON_STAMPS) return false
+
+  return memories.some((memory) => memory.on === today && memory.kind === kind && (value === undefined || memory.value === value))
+})
 
 const copy = computed(() => {
   const c = messages.value.celebration
@@ -138,6 +153,7 @@ onBeforeUnmount(() => {
       <h2 id="celebration-title" class="celebration__title">{{ copy.title }}</h2>
       <p class="celebration__body">{{ copy.body }}</p>
       <p v-for="line in copy.unlocked" :key="line" class="celebration__unlock">{{ line }}</p>
+      <p v-if="isRemembered" class="celebration__album">{{ messages.album.kept }}</p>
 
       <div class="celebration__actions">
         <ShareCardButton
