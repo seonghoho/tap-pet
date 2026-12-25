@@ -91,14 +91,19 @@ export type IslandView = {
   level: number
   outfit: PetOutfitId | null
   placed: PetIsland['placed']
+  // The friends resting there, and what the best grown one of the house has earned.
+  mates: readonly { species: PetSpecies, outfit: PetOutfitId | null }[]
+  topLevel: number
 }
-
-const TOP_LEVEL = 999
 
 export function buildIslandUrl(origin: string, island: IslandView): string {
   const url = new URL(buildShareUrl(origin, island.species, 'island'))
   url.searchParams.set('utm_source', 'island')
   url.searchParams.set('island', [island.level, island.outfit ?? '', ...DECOR_SLOTS.flatMap((slot) => island.placed[slot] ?? [])].join('.'))
+  if (island.mates.length) {
+    // 14.dog-santa-hat.cat: a part of its own, which older versions of the game skip.
+    url.searchParams.set('with', [island.topLevel, ...island.mates.map(({ species, outfit }) => (outfit ? `${species}-${outfit}` : species))].join('.'))
+  }
   url.hash = new URLSearchParams({ by: island.name }).toString()
 
   return url.toString()
@@ -117,7 +122,23 @@ export function readIsland(search: string, name = ''): IslandView | null {
     if (decor) placed[decor.slot] = decor.id
   }
 
-  return { species, name: cleanName(name), level: Math.min(Number(level), TOP_LEVEL), outfit: isPetOutfitId(outfit) ? outfit : null, placed }
+  return { species, name: cleanName(name), level: Number(level), outfit: isPetOutfitId(outfit) ? outfit : null, placed, ...readHousehold(search, species, Number(level)) }
+}
+
+// One of each kind at most, and never a second one of the friend who is out.
+function readHousehold(search: string, host: PetSpecies, level: number): Pick<IslandView, 'mates' | 'topLevel'> {
+  const [top = '', ...items] = (new URLSearchParams(search).get('with') ?? '').split('.')
+  const met = new Set<PetSpecies>([host])
+  const mates: { species: PetSpecies, outfit: PetOutfitId | null }[] = []
+  for (const item of items) {
+    const [species, ...rest] = item.split('-')
+    const outfit = rest.join('-')
+    if (!isPetSpecies(species) || met.has(species)) continue
+    met.add(species)
+    mates.push({ species, outfit: isPetOutfitId(outfit) ? outfit : null })
+  }
+
+  return { mates, topLevel: mates.length && /^\d{1,3}$/.test(top) ? Math.max(level, Number(top)) : level }
 }
 
 let challengerName = ''
@@ -139,6 +160,7 @@ export function withoutChallenge(href: string): string {
   const url = new URL(href)
   url.searchParams.delete('challenge')
   url.searchParams.delete('island')
+  url.searchParams.delete('with')
 
   return url.pathname + url.search + url.hash
 }

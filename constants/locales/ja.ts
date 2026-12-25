@@ -548,6 +548,7 @@ export const ja = {
   },
   visit: {
     title: '{name}の島',
+    household: '{count}匹でいっしょに暮らしています。',
     hello: '遊びに来てくれてありがとう！',
     gift: '訪問プレゼントでコイン{coins}枚をもらいました。',
     home: '自分の島へ帰る',

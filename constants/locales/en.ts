@@ -548,6 +548,7 @@ export const en = {
   },
   visit: {
     title: '{name}\'s island',
+    household: '{count} friends live here together.',
     hello: 'Thank you for visiting!',
     gift: 'You found a gift: {coins} coins.',
     home: 'Back to my island',

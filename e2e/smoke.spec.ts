@@ -437,12 +437,13 @@ test('the last stamp of a season event brings clothes that stay', async ({ page 
   await expect(page.getByRole('button', { name: '갓', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
-const FRIENDS_ISLAND = '/island/rabbit?ref=share&pet=rabbit&island=9.flower-crown.yard-tent.season-blossom#by=%EB%AA%BD%EC%9D%B4'
+const FRIENDS_ISLAND = '/island/rabbit?ref=share&pet=rabbit&island=9.flower-crown.yard-tent.season-blossom&with=14.dog-santa-hat.cat#by=%EB%AA%BD%EC%9D%B4'
 
 test('a friend\'s island opens from a link, with one gift a day', async ({ page }) => {
   await seedPet(page)
   await page.goto(FRIENDS_ISLAND)
   await expect(page.getByRole('heading', { name: '몽이의 섬' })).toBeVisible()
+  await expect(page.getByText('친구 3명이 함께 살아요.')).toBeVisible()
   await expect(page.getByText('방문 선물로 코인 20개를 받았어요.')).toBeVisible()
   // The name never stays in the address, where analytics could read it.
   expect(new URL(page.url()).hash).toBe('')
@@ -452,6 +453,7 @@ test('a friend\'s island opens from a link, with one gift a day', async ({ page 
   await page.getByRole('button', { name: '우리 섬으로 가기' }).click()
   await expect(page.locator('.care')).toHaveCount(4)
   expect(page.url()).not.toContain('island=')
+  expect(page.url()).not.toContain('with=')
 
   await page.goto(FRIENDS_ISLAND)
   await expect(page.getByRole('heading', { name: '몽이의 섬' })).toBeVisible()
