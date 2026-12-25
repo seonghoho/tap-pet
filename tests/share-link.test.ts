@@ -23,14 +23,22 @@ describe('share link', () => {
   })
 
   it('carries a challenge and still works as an invite', () => {
-    const url = new URL(buildChallengeUrl('https://tap-pet.seonghoho.com', 'cat', { seed: 42, score: 300, name: '콩이 & 친구' }))
+    const url = new URL(buildChallengeUrl('https://tap-pet.seonghoho.com', 'cat', { game: 'snack', seed: 42, score: 300, name: '콩이 & 친구' }))
 
     // The name stays behind the #, which browsers never send to a server.
     expect(url.search).not.toContain('by=')
     const name = new URLSearchParams(url.hash.slice(1)).get('by')!
-    expect(readChallenge(url.search, name)).toEqual({ seed: 42, score: 300, name: '콩이 & 친구' })
+    expect(readChallenge(url.search, name)).toEqual({ game: 'snack', seed: 42, score: 300, name: '콩이 & 친구' })
     expect(readInviteSpecies(url.search)).toBe('cat')
     expect(readChallenge(new URL(withoutChallenge(url.href), url).search)).toBeNull()
+  })
+
+  it('says which game the dare is for', () => {
+    const url = new URL(buildChallengeUrl('https://tap-pet.seonghoho.com', 'cat', { game: 'rope', seed: 42, score: 300, name: 'x' }))
+
+    expect(url.searchParams.get('challenge')).toBe('r42.300')
+    expect(readChallenge(url.search)).toMatchObject({ game: 'rope', seed: 42, score: 300 })
+    expect(readChallenge('?ref=share&challenge=r42.99999')).toBeNull()
   })
 
   it('does not believe tampered challenges', () => {
@@ -63,7 +71,7 @@ describe('share link', () => {
 
   it('gives every kind of link an address with its own preview picture', () => {
     const origin = 'https://tap-pet.seonghoho.com'
-    expect(new URL(buildChallengeUrl(origin, 'cat', { seed: 42, score: 300, name: 'x' })).pathname).toBe('/dare/cat')
+    expect(new URL(buildChallengeUrl(origin, 'cat', { game: 'snack', seed: 42, score: 300, name: 'x' })).pathname).toBe('/dare/cat')
     expect(new URL(buildIslandUrl(origin, { species: 'dog', name: 'x', level: 1, outfit: null, placed: {} })).pathname).toBe('/island/dog')
     // Previews are made at build time, from lists the config has to repeat.
     const config = readFileSync('nuxt.config.ts', 'utf8')

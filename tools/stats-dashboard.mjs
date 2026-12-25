@@ -83,7 +83,7 @@ export const CHARTS = [
     query: trend(30, [people('care_limit_reached', '횟수를 다 씀'), people('care_performed', '돌본 사람')], percent('A / B * 100')),
   },
   {
-    name: '8. 간식 받기를 한 사람',
+    name: '8. 미니게임을 한 사람',
     description: '돌본 사람 수와 견준 게임을 한 사람의 비율.',
     query: trend(30, [people('game_started', '게임을 한 사람'), people('care_performed', '돌본 사람')], percent('A / B * 100')),
   },

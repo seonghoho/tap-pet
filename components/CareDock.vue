@@ -93,7 +93,7 @@ function formatTime(ms: number): string {
         {{ messages.actionLimit.rewardAd }} +{{ ACTION_LIMIT_AD_REWARD_USES }}
       </button>
       <button v-else-if="canPlayGame" class="button button--main button--small" type="button" @click="emit('game')">
-        {{ messages.minigame.title }}
+        {{ messages.minigame.menu }}
       </button>
       <small v-else>{{ messages.actionLimit.rechargeUsed }}</small>
     </div>

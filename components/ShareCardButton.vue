@@ -47,7 +47,7 @@ const link = computed(() => {
   return props.challenge ? buildChallengeUrl(origin, props.species, props.challenge) : buildShareUrl(origin, props.species)
 })
 const text = computed(() => props.challenge
-  ? messages.value.minigame.dareText.replace('{name}', props.name).replace('{score}', String(props.challenge.score))
+  ? messages.value.minigame.dareText.replace('{name}', props.name).replace('{game}', messages.value.minigame.games[props.challenge.game].title).replace('{score}', String(props.challenge.score))
   : messages.value.shareCard.text.replace('{name}', props.name))
 </script>
 
