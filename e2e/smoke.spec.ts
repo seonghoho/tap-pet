@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seedPet } from './seed'
 import { planTune } from '../game/copySong'
+import { getWeeklyChallenge } from '../utils/weeklyChallenge'
 
 async function adopt(page: Page): Promise<void> {
   await page.goto('/')
@@ -263,7 +264,7 @@ test('the jump rope can be picked, ends after three trips, and keeps its own rec
   await page.locator('.rail__item--game').click()
   const intro = page.getByRole('dialog', { name: '간식 받기' })
   await expect(intro).toContainText('310점')
-  await intro.getByRole('button', { name: /줄넘기/ }).click()
+  await intro.getByRole('button', { name: /^줄넘기/ }).click()
   await page.locator('.snack__main').click()
   await expect(page.getByRole('img', { name: '남은 기회 3' })).toBeVisible()
 
@@ -278,7 +279,7 @@ test('the jump rope can be picked, ends after three trips, and keeps its own rec
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:snack-catch')!))
   expect(record).toMatchObject({ best: 310, ropeBest: score, last: 'rope' })
   await page.getByRole('button', { name: '게임 고르기' }).click()
-  await expect(page.getByRole('button', { name: /줄넘기/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: /^줄넘기/ })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('a jump-rope dare opens the jump rope', async ({ page }) => {
@@ -681,4 +682,39 @@ test('the copying game listens to the answer and keeps its own record', async ({
   await expect(result).toHaveText('75점')
   const record = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:snack-catch')!))
   expect(record).toMatchObject({ best: 310, songBest: 75, last: 'song' })
+})
+
+test('the round of the week keeps its own best and can be tried again', async ({ page }) => {
+  test.setTimeout(150_000)
+  await seedPet(page)
+  // A star is close: only the last few points are missing.
+  const { key, goals } = getWeeklyChallenge()
+  await page.addInitScript((week) => {
+    if (!localStorage.getItem('tab-pet:snack-catch')) localStorage.setItem('tab-pet:snack-catch', JSON.stringify({ best: 310, week }))
+  }, { key, best: goals[0]! })
+  await page.goto('/')
+  await page.locator('.rail__item--game').click()
+  const weekly = page.getByRole('button', { name: /^이번 주 도전/ })
+  await expect(weekly).toContainText(/남음|오늘까지/)
+  await expect(weekly.getByRole('img', { name: '별 3개 중 1개' })).toBeVisible()
+  await weekly.click()
+  await expect(weekly).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.snack__card')).toContainText(goals.join(' · '))
+  await page.locator('.snack__main').click()
+  await expect(page.locator('.snack__rival')).toContainText('다음 별')
+
+  // Whichever game it is this week, these keys bring it to its end.
+  const result = page.getByTestId('final-score')
+  while (!(await result.isVisible())) {
+    await page.keyboard.press('Space')
+    await page.keyboard.press('1')
+    await page.waitForTimeout(400)
+  }
+  await expect(page.locator('.snack__card').getByRole('img', { name: /별 3개 중 [123]개/ })).toBeVisible()
+  await expect(page.locator('.snack__card')).toContainText('이번 주 최고')
+  const record = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:snack-catch')!))
+  expect(record.week.key).toBe(key)
+  expect(record.week.best).toBeGreaterThanOrEqual(goals[0]!)
+  await page.getByRole('button', { name: '다시 도전' }).click()
+  await expect(page.locator('.snack__rival')).toContainText('다음 별')
 })

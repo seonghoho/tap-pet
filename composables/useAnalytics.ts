@@ -50,8 +50,8 @@ export type AnalyticsEvents = {
   purchase_completed: { product: ShopProductId, amount: number }
   purchase_failed: { code: string }
   purchase_restored: { ok: boolean }
-  game_started: { game: GameId, source: 'home' | 'challenge' | 'again' }
-  game_finished: { game: GameId, score: number, best: boolean, rival: 'none' | 'won' | 'lost' | 'draw' }
+  game_started: { game: GameId, source: 'home' | 'weekly' | 'challenge' | 'again' }
+  game_finished: { game: GameId, score: number, best: boolean, rival: 'none' | 'won' | 'lost' | 'draw', weekly_stars: number | null }
   challenge_landed: { has_pet: boolean }
   island_shared: { result: 'shared' | 'copied', source: 'closet' | 'visit' }
   island_visited: { has_pet: boolean, gift: boolean }

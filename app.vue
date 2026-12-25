@@ -18,7 +18,7 @@ import { STREAK_MILESTONES } from '~/utils/petMemory'
 import { isSpeedCheck } from '~/utils/speedCheck'
 import { FRIEND_PRICES } from '~/constants/island'
 import { SEASON_STAMPS } from '~/constants/seasons'
-import type { GameId } from '~/game/round'
+import { GAME_IDS, type GameId } from '~/game/round'
 import { GAME_RECORD_KEY, bestOf, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
 import { type Challenge, type IslandView, readChallenge, readInviteSpecies, readIsland, readLinkPath, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
 import type { CareNotificationContent } from '~/composables/useCareNotifications'
@@ -68,6 +68,8 @@ const challenge = ref<Challenge | null>(null)
 const visit = ref<IslandView | null>(null)
 const visitGift = ref(0)
 const gameRecord = ref(normalizeGameRecord(null))
+// Someone who plays has not tried the round of this week yet.
+const isWeekNew = computed(() => gameRecord.value.week.best === 0 && GAME_IDS.some((game) => bestOf(gameRecord.value, game) > 0))
 let afterGame: Celebration | null = null
 let waiting: Celebration[] = []
 const seenSeason = ref('')
@@ -639,6 +641,8 @@ function openGame(): void {
   sheet.value = null
   tryOn.value = undefined
   tryDecor.value = null
+  // It may have been last week when the page was opened.
+  gameRecord.value = normalizeGameRecord(gameRecord.value)
   isPlaying.value = true
 }
 
@@ -667,18 +671,18 @@ function closeCamera(): void {
   sheet.value = 'grow'
 }
 
-function settleRound(game: GameId, score: number): RoundOutcome {
-  const result = recordRound(gameRecord.value, game, score)
+function settleRound(game: GameId, score: number, seed: number): RoundOutcome {
+  const result = recordRound(gameRecord.value, game, score, Date.now(), seed)
   gameRecord.value = result.record
   try {
     localStorage.setItem(GAME_RECORD_KEY, JSON.stringify(result.record))
   } catch {
     // The record then lasts for this visit only.
   }
-  const { isBest, exp, affinityExp, coins } = result
-  pet.finishMiniGame(score, { exp, affinityExp, coins })
+  const { isBest, exp, affinityExp, coins, week } = result
+  pet.finishMiniGame(score, { exp, affinityExp, coins: coins + (week?.coins ?? 0) })
 
-  return { best: bestOf(result.record, game), isBest, exp, affinityExp, coins }
+  return { best: bestOf(result.record, game), isBest, exp, affinityExp, coins, week }
 }
 
 function openSheet(id: SheetId | null): void {
@@ -830,7 +834,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         </button>
 
         <nav v-show="!isHudHidden" class="rail" :aria-label="messages.game.menu">
-          <button v-if="isWorldLive" class="rail__item rail__item--game" type="button" @click="openGame">
+          <button v-if="isWorldLive" class="rail__item rail__item--game" :class="{ 'rail__item--alert': isWeekNew }" type="button" @click="openGame">
             <img src="/ui/star.webp" alt="">
             <span>{{ messages.minigame.menu }}</span>
           </button>
@@ -982,6 +986,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :outfit="ownedOutfit"
           :bests="{ snack: gameRecord.best, rope: gameRecord.ropeBest, song: gameRecord.songBest }"
           :last="gameRecord.last"
+          :week-best="gameRecord.week.best"
           :challenge="challenge"
           :settle="settleRound"
           @running="isRoundRunning = $event"
