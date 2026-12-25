@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { getSuggestedName, isSuggestedName } from '~/constants/petNames'
 import type { PetSettings, PetSpecies, TitleMode } from '~/types/pet'
-import { getPetFace } from '~/utils/petArt'
+import { facePath } from '~/utils/petArt'
 
 // Meeting your friend: flip through the six on their podium, name one, go home together.
 const SPECIES: PetSpecies[] = ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'hamster']
@@ -85,7 +85,7 @@ function start(): void {
           :aria-label="messages.species[option].label"
           @click="emit('browse', option)"
         >
-          <img :src="getPetFace(option, option === species ? 'excited' : 'happy')" alt="">
+          <img :src="facePath(option, option === species ? 'excited' : 'happy')" alt="">
         </button>
       </div>
 

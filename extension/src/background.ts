@@ -3,6 +3,7 @@ import { CARE_NOTIFICATION_COOLDOWN_MS } from '~/constants/pet'
 import type { PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { normalizeEntitlements } from '~/utils/entitlements'
 import { petNeedsCare, renderPetIconSvg } from '~/utils/petArt'
+import { getPetFace } from '~/utils/petFaces'
 import { getMessages } from './messages'
 import { loadPet, statusOf, visibleOutfit } from './petCore'
 import { ENTITLEMENTS_KEY, LAST_NOTIFIED_KEY, LAST_STATUS_KEY, NOTIFY_KEY, PET_KEY, readStorage, writeStorage } from './storage'
@@ -52,7 +53,7 @@ async function refreshIcon(): Promise<void> {
   const status = statusOf(pet, now)
   const messages = getMessages()
   const outfit = visibleOutfit(pet, normalizeEntitlements(await readStorage(ENTITLEMENTS_KEY)))
-  const svg = renderPetIconSvg({ species: pet.species, status, face: outfit ? await photographFace(pet.species, status, outfit) : null })
+  const svg = renderPetIconSvg({ species: pet.species, status, face: (outfit && await photographFace(pet.species, status, outfit)) || getPetFace(pet.species, status) })
 
   await chrome.action.setIcon({ imageData: await rasterize(svg) })
   await chrome.action.setTitle({ title: `${pet.name} · ${messages.status.labels[status]}` })

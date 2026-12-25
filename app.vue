@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isSuggestedName } from '~/constants/petNames'
 import { useHead } from '#app'
 import type { DecorId, PetAction, PetDailyGoalId, PetOutfitId, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
-import { getPetFace, loadDressedFace } from '~/utils/petArt'
+import { facePath } from '~/utils/petArt'
 import { getDisguiseTitleValue, getTabPresentation, svgToDataUrl } from '~/utils/tabPresentation'
 import { isGoalComplete } from '~/utils/petDailyGoal'
 import { getDecor, getLevelUpCoins } from '~/utils/petIsland'
@@ -47,9 +47,10 @@ const tryOn = ref<PetOutfitId | null | undefined>(undefined)
 // The dress-up sheet has two sides: the island and the wardrobe.
 const dressing = ref<'island' | 'outfit'>('island')
 const tryDecor = ref<DecorId | null>(null)
-const outfitFace = ref<string | null>(null)
 const world = ref<RoundWorld & { stroke: () => void, celebrateCare: () => void } | null>(null)
 const isWorldLive = ref(false)
+// The 3D scene is up, or known never to come: time for whatever can wait.
+const isSettled = ref(false)
 const isPlaying = ref(false)
 const isRoundRunning = ref(false)
 // A friend's dare from the link; it opens the game as soon as there is a pet and a world.
@@ -145,6 +146,11 @@ const effectiveSettings = computed<PetSettings>(() => {
 })
 const ownedOutfit = computed(() => effectiveSettings.value.outfit ?? null)
 const resolvedThemeId = computed(() => resolveThemeId(effectiveSettings.value.themeId, prefersDark.value))
+const petFace = usePetFace(computed(() => ({
+  species: currentPet.value?.species ?? 'cat',
+  status: effectiveStatus.value,
+  outfit: currentPet.value ? ownedOutfit.value : null,
+})), isSettled)
 const tabPresentation = computed(() =>
   getTabPresentation({
     species: currentPet.value?.species,
@@ -154,7 +160,7 @@ const tabPresentation = computed(() =>
     locale: locale.value,
     isDocumentVisible: isDocumentVisible.value,
     level: currentPet.value?.growth.level,
-    face: outfitFace.value,
+    face: petFace.value,
   }),
 )
 const backupCode = computed(() => (currentPet.value ? pet.exportPetBackup(shop.entitlements.value) : null))
@@ -245,7 +251,8 @@ useTabTitle({
   animationEnabled: computed(() => effectiveSettings.value.titleAnimationEnabled),
   isDocumentVisible,
 })
-useFavicon(computed(() => tabPresentation.value.faviconSvg))
+// Whatever the tab shows stays until the face is here.
+useFavicon(computed(() => (petFace.value ? tabPresentation.value.faviconSvg : '')))
 useCareNotifications({
   status: computed(() => (currentPet.value ? pet.petStatus.value : null)),
   settings: effectiveSettings,
@@ -296,22 +303,6 @@ watch(
       showCelebration({ kind: 'streak', days, gift, isStored })
     }
   },
-)
-// The tab icon wears the outfit too.
-watch(
-  () => [currentPet.value?.species, effectiveStatus.value, ownedOutfit.value] as const,
-  async ([species, status, outfit]) => {
-    outfitFace.value = null
-    if (!import.meta.client || !species || !outfit) return
-    try {
-      const face = await loadDressedFace(species, outfit, status)
-      const isCurrent = currentPet.value?.species === species && effectiveStatus.value === status && ownedOutfit.value === outfit
-      if (isCurrent) outfitFace.value = face
-    } catch {
-      // No connection: the tab icon simply stays undressed.
-    }
-  },
-  { immediate: true },
 )
 watch(
   () => pet.lastCareFeedback.value,
@@ -694,8 +685,8 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         :insets="insets"
         :label="canvasLabel"
         @pet="handleStroke"
-        @live="isWorldLive = true"
-        @unsupported="pet.skipGameGoal()"
+        @live="isWorldLive = isSettled = true"
+        @unsupported="pet.skipGameGoal(); isSettled = true"
       >
         <template v-if="visit || (currentPet && !isHudHidden && !isDecorating && (isWide || !sheet))">
           <ul v-if="rewards.length" class="pops" role="status">
@@ -728,7 +719,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
       <main v-else class="hud">
         <header v-show="!isPlaying" class="plate">
           <button class="plate__face" type="button" :aria-label="messages.voice.petLabel.replace('{name}', currentPet.name)" @click="world?.stroke()">
-            <img :src="outfitFace ?? getPetFace(currentPet.species, effectiveStatus)" alt="">
+            <img :src="petFace ?? facePath(currentPet.species, effectiveStatus, ownedOutfit)" alt="">
           </button>
           <div class="plate__text">
             <h1>{{ currentPet.name }}</h1>

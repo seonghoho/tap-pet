@@ -285,6 +285,7 @@ test('suggested names follow the language', async ({ page }) => {
 })
 
 test('the game installs, and opens without a network', async ({ page, context }) => {
+  await page.clock.install()
   await seedPet(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: '콩이' })).toBeVisible()
@@ -471,4 +472,18 @@ test('the seventh day of care brings the swing', async ({ page }) => {
   const { island, streak } = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:state')!))
   expect(island.placed.yard).toBe('yard-swing')
   expect(streak).toMatchObject({ current: 7, gifted: 7 })
+})
+
+test('the tab icon shows the friend, and keeps changing without a network', async ({ page, context }) => {
+  await page.clock.install()
+  await seedPet(page)
+  await page.goto('/')
+  const icon = () => page.evaluate(() => decodeURIComponent(document.querySelector<HTMLLinkElement>('link[data-tab-pet-icon]')?.href ?? ''))
+  await expect.poll(icon).toContain('href="data:image/')
+  const before = await icon()
+  await expect(page.locator('.world--live')).toBeVisible({ timeout: 30_000 })
+  await page.waitForLoadState('networkidle')
+  await context.setOffline(true)
+  await page.clock.fastForward('12:00:00')
+  await expect.poll(async () => { const now = await icon(); return now !== before && now.includes('href="data:image/') }).toBe(true)
 })

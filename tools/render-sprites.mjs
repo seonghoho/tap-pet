@@ -1,9 +1,9 @@
 // Photographs the 3D models into the pictures the rest of the product needs:
-//   utils/petSprites.ts      small faces for the tab icon and toolbar icon (inlined)
+//   utils/petSprites.ts      small faces for the extension's icon (inlined)
 //   public/ui/*.webp         clay interface icons
 //   public/pets/*.webp       full-body stills (thumbnails, and when WebGL is missing)
 //   public/pets/dressed/     the same friends in each outfit (closet)
-//   public/pets/faces/       dressed faces (tab icon, name plate)
+//   public/pets/faces/       the same faces as files, plain and dressed (tab icon, name plate)
 //   extension/static/icons   extension icons
 //   public/app/*.png         home-screen and notification icons
 //   public/og.png            link preview
@@ -49,6 +49,7 @@ for (const species of SPECIES) {
   faces[species] = {}
   for (const [face, [status]] of Object.entries(FACES)) {
     faces[species][face] = await webp(await portrait({ species, status, crop: 'head', size: 64 }), 0.8)
+    save(`public/pets/faces/${species}-${face}.webp`, faces[species][face])
   }
   save(`public/pets/${species}.webp`, await webp(await portrait({ species, status: 'happy', size: 440 }), 0.86))
   for (const outfit of OUTFITS) {
