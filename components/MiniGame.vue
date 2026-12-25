@@ -284,7 +284,8 @@ const points = (value: number) => copy.value.points.replace('{score}', String(va
         <h2 class="celebration__title">{{ rival !== null ? copy.dareTitle.replace('{name}', rivalName) : copy.pick }}</h2>
         <p v-if="rival !== null" class="snack__big">{{ gameCopy.title }} {{ points(rival) }}</p>
         <div v-else class="snack__games" role="group" :aria-label="copy.pick">
-          <button class="snack__game snack__game--week" type="button" :aria-pressed="isWeekly" @click="chooseWeekly">
+          <!-- One thing at a time: the week can wait until there was a first round. -->
+          <button v-if="GAME_IDS.some((id) => bests[id] > 0)" class="snack__game snack__game--week" type="button" :aria-pressed="isWeekly" @click="chooseWeekly">
             <img :src="GAME_PICTURES[weekly.game]" alt="">
             <strong>{{ copy.week.title }}</strong>
             <small>{{ copy.games[weekly.game].title }} · {{ weekly.daysLeft > 1 ? copy.week.days.replace('{days}', String(weekly.daysLeft)) : copy.week.lastDay }}</small>

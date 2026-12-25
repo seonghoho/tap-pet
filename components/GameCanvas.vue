@@ -174,15 +174,25 @@ function follow(event: PointerEvent): void {
   else if (event.pointerType === 'mouse') stage?.lookAt(event.clientX, event.clientY)
 }
 
+// The menu and the corner the coins take up on a phone, in CSS pixels.
+const MENU_WIDTH = 74
+const PURSE = { right: 100, bottom: 144 }
+
 // Pins whatever is in the slot (speech, reward pops) over the pet's head.
 function followBubble(): void {
   frame = requestAnimationFrame(followBubble)
   if (!stage || !bubble.value) return
   const { x, y } = stage.headOnScreen()
   const half = bubble.value.offsetWidth / 2 + 12
-  const free = { left: props.insets.left + half, right: window.innerWidth - props.insets.right - half }
-  const left = Math.min(Math.max(x, free.left), Math.max(free.left, free.right))
+  // On phones the menu runs down the right side, and speech must not slip under it.
+  const isNarrow = props.mode === 'home' && window.innerWidth < 860
+  const free = { left: props.insets.left + half, right: window.innerWidth - Math.max(props.insets.right, isNarrow ? MENU_WIDTH : 0) - half }
   const top = Math.max(y, props.insets.top + bubble.value.offsetHeight)
+  // On phones the purse hangs in this corner; tall bubbles make way for it where there is room.
+  if (isNarrow && top - bubble.value.offsetHeight < PURSE.bottom) {
+    free.left = Math.max(free.left, Math.min(PURSE.right + half - 12, free.right))
+  }
+  const left = Math.min(Math.max(x, free.left), Math.max(free.left, free.right))
   bubble.value.style.transform = `translate(-50%, -100%) translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`
 }
 

@@ -52,7 +52,7 @@
 | `decor_bought` | `item`, `coins_left` | 코인으로 섬 물건을 삼 |
 | `island_shared` | `result` (`shared`/`copied`), `source` (`closet`/`visit`) | 섬 구경 링크를 보냄 |
 | `island_visited` | `has_pet`, `gift` | 섬 구경 링크로 들어옴. `gift`는 하루 한 번 코인을 받았는지 |
-| `welcome_step` | `done` (`pat`/`care`/`gift`) | 새 친구와의 첫 1분에서 한 단계를 마침. 돌봄을 먼저 하면 `pat`은 없음 |
+| `welcome_step` | `done` (`pat`/`care`/`gift`/`game`) | 새 친구와의 첫 몇 분에서 한 단계를 마침. `game`은 선물을 연 뒤 놀자는 말을 듣고 게임을 엶. 돌봄을 먼저 하면 `pat`은 없음 |
 | `tomorrow_gift_opened` | `streak` | 첫날 약속한 선물을 다음 날 이후에 엶 |
 | `season_stamp` | `season`, `stamps` | 시즌 이벤트 중 그날 첫 돌봄으로 도장을 받음 (3개: 장식, 5개: 옷) |
 | `streak_gift` | `days`, `gift` (물건 id/`coins`) | 연속 돌봄 선물을 받음 (3·7·14·30·50·100일, 친구마다 한 번씩) |

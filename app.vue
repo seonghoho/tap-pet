@@ -69,7 +69,8 @@ const visit = ref<IslandView | null>(null)
 const visitGift = ref(0)
 const gameRecord = ref(normalizeGameRecord(null))
 // Someone who plays has not tried the round of this week yet.
-const isWeekNew = computed(() => gameRecord.value.week.best === 0 && GAME_IDS.some((game) => bestOf(gameRecord.value, game) > 0))
+const hasPlayed = computed(() => GAME_IDS.some((game) => bestOf(gameRecord.value, game) > 0))
+const isWeekNew = computed(() => gameRecord.value.week.best === 0 && hasPlayed.value)
 let afterGame: Celebration | null = null
 let waiting: Celebration[] = []
 const seenSeason = ref('')
@@ -268,8 +269,11 @@ const insets = computed(() => {
 
   return { top: 130, right: 0, bottom: 190 + Math.min(noticeHeight.value, room), left: 0 }
 })
+// After the gift, the new friend asks to play. Nobody is held to it: it lasts for this visit.
+const wantsGame = ref(false)
+const isAskingToPlay = computed(() => wantsGame.value && isWorldLive.value && !visit.value)
 const guideLine = computed(() => {
-  const step = pet.welcomeStep.value
+  const step = pet.welcomeStep.value ?? (isAskingToPlay.value ? 'game' : null)
 
   return step ? messages.value.welcome[step].replace('{name}', currentPet.value?.name ?? '') : ''
 })
@@ -573,6 +577,7 @@ function handleToggleDecor(id: DecorId): void {
 function openGift(): void {
   if (!pet.receiveWelcomeGift()) return
   trackEvent('welcome_step', { done: 'gift' })
+  wantsGame.value = !hasPlayed.value
   openIslandShop()
   playSound('gold')
   tryDecor.value = 'garden-picnic'
@@ -643,6 +648,8 @@ function openGame(): void {
   tryDecor.value = null
   // It may have been last week when the page was opened.
   gameRecord.value = normalizeGameRecord(gameRecord.value)
+  if (wantsGame.value) trackEvent('welcome_step', { done: 'game' })
+  wantsGame.value = false
   isPlaying.value = true
 }
 
@@ -834,7 +841,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         </button>
 
         <nav v-show="!isHudHidden" class="rail" :aria-label="messages.game.menu">
-          <button v-if="isWorldLive" class="rail__item rail__item--game" :class="{ 'rail__item--alert': isWeekNew }" type="button" @click="openGame">
+          <button v-if="isWorldLive" class="rail__item rail__item--game" :class="{ 'rail__item--alert': isWeekNew, 'rail__item--first': isAskingToPlay }" type="button" @click="openGame">
             <img src="/ui/star.webp" alt="">
             <span>{{ messages.minigame.menu }}</span>
           </button>
@@ -870,13 +877,13 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
             <strong>{{ messages.returnReport.status[pet.returnReport.value.status].replace('{name}', currentPet.name) }}</strong>
           </section>
           <SeasonNotice
-            v-else-if="!pet.welcomeStep.value && pet.activeSeason.value && seenSeason !== pet.activeSeason.value.key && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
+            v-else-if="!pet.welcomeStep.value && !isAskingToPlay && pet.activeSeason.value && seenSeason !== pet.activeSeason.value.key && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
             :event="pet.activeSeason.value"
             @open="openSeason"
             @dismiss="hideSeasonNotice"
           />
           <PinTip
-            v-else-if="!pet.welcomeStep.value && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
+            v-else-if="!pet.welcomeStep.value && !isAskingToPlay && (currentPet.growth.exp > 0 || currentPet.growth.level > 1)"
             :notifies="effectiveSettings.careNotifications === true"
             @update-settings="handleSettingsUpdate"
             @how-to-install="openSheet('settings')"
