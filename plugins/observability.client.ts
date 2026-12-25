@@ -48,7 +48,11 @@ function reportErrors(nuxtApp: Pick<ReturnType<typeof useNuxtApp>, 'hook' | 'vue
 
 function measureUse(key: string, host: string, environment: string): void {
   type Capture = (name: string, properties: Record<string, unknown>, options?: { timestamp: Date }) => void
-  const early: { name: string, properties: Record<string, unknown>, timestamp: Date }[] = []
+  const early: { name: string, properties: Record<string, unknown>, timestamp: Date }[] = [
+    // Counted from now, not from when the library arrives: on a slow phone that can be after
+    // the first tap, and the first step would then seem to come second.
+    { name: '$pageview', properties: {}, timestamp: new Date() },
+  ]
   let capture: Capture | null = null
 
   window.addEventListener('tabpet:analytics', (event) => {
@@ -66,7 +70,7 @@ function measureUse(key: string, host: string, environment: string): void {
         persistence: 'localStorage',
         person_profiles: 'identified_only',
         autocapture: false,
-        capture_pageview: true,
+        capture_pageview: false,
         capture_pageleave: true,
         disable_session_recording: true,
         opt_out_capturing_by_default: isAnalyticsOptedOut(),

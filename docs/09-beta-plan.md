@@ -12,25 +12,19 @@
 ## 2. 시작 전 체크
 
 - [ ] `docs/07-launch.md`의 배포 후 확인 항목 완료
-- [ ] PostHog에 아래 대시보드 생성
+- [ ] PostHog 대시보드 만들기 (`docs/11-stats.md`)
 - [ ] 의견 받을 곳 정하기 (구글 폼, 채널 등) — 정해지면 푸터에 링크 추가
 - [ ] 결제는 테스트 키로 열지, 실제 키로 열지 결정 (가격 반응을 보려면 실제 키, 흐름만 보려면 테스트 키)
 
 ## 3. PostHog 대시보드
 
-모두 `docs/06-analytics-events.md`의 이벤트로 만든다. 이벤트 이름 앞에 `tab_pet_`이 붙는다.
+`npm run stats:dashboard`로 한 번에 만든다. 켜는 순서와 읽는 법은 `docs/11-stats.md`에 있다. 아래 셋은 베타에서만 볼 것이라 직접 만든다 (이벤트 이름 앞에 `tab_pet_`이 붙는다).
 
 | 인사이트 | 종류 | 설정 |
 | --- | --- | --- |
-| 첫 주 퍼널 | Funnel | `pet_created` → `care_performed` → `pin_tip_dismissed` → (다음 날) `care_performed`, 전환 기간 7일 |
-| 리텐션 | Retention | 시작: `pet_created`, 재방문: `care_performed` 또는 `return_visit`, 일 단위 |
-| 주간 돌봄 일수 | Trends | `care_performed`, unique users per day, 주간 합산 |
-| 횟수 제한 마찰 | Trends | `care_limit_reached` / `care_performed` (formula) |
 | 충전 사용률 | Trends | `care_recharge_used` / `care_limit_reached` |
 | 위장 모드 유지율 | Trends | `pet_created` 중 `title_mode=disguise` 비율, `title_mode_changed` 분해 |
 | 쓰다듬기 | Trends | `pet_patted` unique users / 활성 사용자 |
-| 공유 | Trends | `share_card_created` by `result` |
-| 구매 | Funnel | `shop_viewed` → `checkout_started` → `purchase_completed` |
 
 ## 4. 판단 기준 (베타 끝나고 바로 적용)
 

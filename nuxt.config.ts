@@ -4,6 +4,8 @@ const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '')
 // deployment shows its own pictures, since new ones are not on the real site yet.
 const vercelHost = process.env.VERCEL_ENV === 'preview' ? process.env.VERCEL_URL : process.env.VERCEL_PROJECT_PRODUCTION_URL
 const previewOrigin = process.env.VERCEL_ENV === 'preview' && vercelHost ? `https://${vercelHost}` : siteUrl || (vercelHost ? `https://${vercelHost}` : '')
+// Tells real visitors from tests in the statistics, even when nobody set it by hand.
+const vercelStage = process.env.VERCEL_ENV && (process.env.VERCEL_ENV === 'production' ? 'production' : 'staging')
 const description = '탭 한 칸에 사는 작은 친구. 작은 섬에서 함께 살고, 배고프거나 심심하면 탭 아이콘에서 불러요.'
 
 // Bagel Fat One: doughy Korean/Latin display type to match the clay world. Mochiy Pop One covers Japanese.
@@ -99,7 +101,7 @@ export default defineNuxtConfig({
       tossClientKey: process.env.NUXT_PUBLIC_TOSS_CLIENT_KEY ?? '',
       siteUrl,
       previewOrigin,
-      appEnv: process.env.NUXT_PUBLIC_APP_ENV ?? 'development',
+      appEnv: process.env.NUXT_PUBLIC_APP_ENV || vercelStage || 'development',
       posthogKey: process.env.NUXT_PUBLIC_POSTHOG_KEY ?? '',
       posthogHost: process.env.NUXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
       pushKey: process.env.NUXT_PUBLIC_PUSH_KEY ?? '',
