@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { PetOutfitId, PetSeasonGift, PetSpecies } from '~/types/pet'
+import type { PetGift, PetOutfitId, PetSeasonGift, PetSpecies } from '~/types/pet'
 
 // A happy moment (level up, streak milestone): the pet cheers on the island while this
 // card says why, with the one button that matters right then: show a friend.
 
 export type Celebration =
   | { kind: 'level', level: number, unlockNames: string[], coins: number }
-  | { kind: 'streak', days: number }
+  | { kind: 'streak', days: number, gift?: PetGift, isStored?: boolean }
   | { kind: 'season', stamps: number, gift: PetSeasonGift }
 
 const props = defineProps<{
@@ -52,16 +52,21 @@ const copy = computed(() => {
     }
   }
 
+  const { gift } = props.celebration
+
   return {
     title: c.streakTitle.replace('{days}', String(props.celebration.days)),
     body: c.streakBody.replace('{name}', props.name),
     highlight: c.shareStreak.replace('{days}', String(props.celebration.days)),
-    unlocked: [] as string[],
+    unlocked: gift
+      ? [gift.kind === 'coins' ? giftName(gift) : messages.value.season.gift.replace('{item}', giftName(gift)), ...(props.celebration.isStored ? [messages.value.streak.stored] : [])]
+      : [],
   }
 })
 
 const medal = computed(() => {
   const { celebration } = props
+  if (celebration.kind === 'streak' && celebration.gift?.kind === 'decor') return `/ui/decor/${celebration.gift.decor}.webp`
   if (celebration.kind !== 'season') return `/ui/${celebration.kind === 'level' ? 'grow' : 'flame'}.webp`
   if (celebration.gift.kind === 'outfit') return `/pets/dressed/${props.species}-${celebration.gift.outfit}.webp`
 

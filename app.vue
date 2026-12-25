@@ -59,7 +59,7 @@ const visit = ref<IslandView | null>(null)
 const visitGift = ref(0)
 const gameRecord = ref(normalizeGameRecord(null))
 let afterGame: Celebration | null = null
-let afterCelebration: Celebration | null = null
+let waiting: Celebration[] = []
 const seenSeason = ref('')
 const { playSound, restoreSound } = useSound()
 const viewport = ref({ width: 1280, height: 800 })
@@ -289,7 +289,12 @@ watch(
     if (!extended) return
 
     if (days > 1) trackEvent('streak_extended', { days })
-    if (STREAK_MILESTONES.has(days) && !celebration.value) showCelebration({ kind: 'streak', days })
+    const gift = pet.lastCareFeedback.value?.streakGift
+    if (gift) trackEvent('streak_gift', { days, gift: gift.kind === 'decor' ? gift.decor : 'coins' })
+    if ((gift || STREAK_MILESTONES.has(days)) && !celebration.value) {
+      const isStored = gift?.kind === 'decor' && !Object.values(currentPet.value?.island.placed ?? {}).includes(gift.decor)
+      showCelebration({ kind: 'streak', days, gift, isStored })
+    }
   },
 )
 // The tab icon wears the outfit too.
@@ -335,6 +340,8 @@ watch(
     if (!feedback?.didLevelUp) return
 
     const level = pet.petState.value?.growth.level ?? 1
+    // A gift is never skipped, only shown a little later.
+    if (celebration.value?.kind === 'streak' && celebration.value.gift) waiting.push(celebration.value)
     showCelebration(levelCelebration(level - 1, level, feedback.levelUnlocks ?? []))
   },
 )
@@ -349,7 +356,7 @@ watch(
     // Straight on, unless something else is being worn.
     if (gift.kind === 'outfit' && !ownedOutfit.value) pet.updatePetSettings({ outfit: gift.outfit })
     const card: Celebration = { kind: 'season', stamps, gift }
-    if (celebration.value || isPlaying.value) afterCelebration = card
+    if (celebration.value || isPlaying.value) waiting.push(card)
     else showCelebration(card)
   },
 )
@@ -391,8 +398,7 @@ function showCelebration(next: Celebration): void {
 
 function closeCelebration(): void {
   celebration.value = null
-  const next = afterCelebration
-  afterCelebration = null
+  const next = waiting.shift()
   if (next) showCelebration(next)
 }
 

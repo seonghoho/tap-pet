@@ -345,6 +345,11 @@ export const ja = {
     keepGoing: '今日もお世話すると{next}日目',
     start: '今日お世話すると連続記録が始まります',
     best: '最高 {best}日',
+    giftIn: 'あと{days}日お世話でプレゼント：{item}',
+    giftNext: 'あと1日お世話でプレゼント：{item}',
+    stored: '「着せ替え」にしまってあります。いつでも出せます。',
+    locked: '{days}日続けてお世話するともらえるプレゼントです。',
+    price: '{days}日連続',
   },
   dailyGoal: {
     heading: '今日の目標',
@@ -404,6 +409,8 @@ export const ja = {
       'sky-moon': '月のうさぎ',
       'yard-pumpkins': 'かぼちゃランタン',
       'yard-tree': 'クリスマスツリー',
+      'yard-swing': 'ブランコ',
+      'sky-star': '笑う星',
     },
   },
   actions: {

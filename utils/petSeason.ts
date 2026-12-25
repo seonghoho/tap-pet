@@ -1,7 +1,7 @@
 import { DECOR_STAMP, SEASON_COINS, SEASON_EVENTS, SEASON_OUTFITS, SEASON_STAMPS, type SeasonEvent } from '~/constants/seasons'
 import type { PetOutfitId, PetSeason, PetSeasonGift, PetState } from '~/types/pet'
 import { getLocalDateKey } from '~/utils/petDailyGoal'
-import { addCoins, getDecor } from '~/utils/petIsland'
+import { addCoins, receiveDecor } from '~/utils/petIsland'
 
 // `key` tells this year's Christmas from last year's.
 export type ActiveSeason = SeasonEvent & { key: string, daysLeft: number }
@@ -71,20 +71,8 @@ export function stampSeason(state: PetState, now = Date.now()): { state: PetStat
 
 function giveDecor(state: PetState, { decor }: ActiveSeason): { state: PetState, gift: PetSeasonGift } {
   if (state.island.owned.includes(decor)) return giveCoins(state)
-  const { slot } = getDecor(decor)!
 
-  return {
-    gift: { kind: 'decor', decor },
-    state: {
-      ...state,
-      island: {
-        ...state.island,
-        owned: [...state.island.owned, decor],
-        // Goes out at once, but never in place of something its owner put there.
-        placed: { [slot]: decor, ...state.island.placed },
-      },
-    },
-  }
+  return { gift: { kind: 'decor', decor }, state: { ...state, island: receiveDecor(state.island, decor) } }
 }
 
 function giveOutfit(state: PetState, { outfit }: ActiveSeason): { state: PetState, gift: PetSeasonGift } {

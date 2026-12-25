@@ -5,8 +5,9 @@ export const VISIT_COINS = 20
 export const LEVEL_UP_COINS = 30
 export const ROUND_COINS_MAX = 20
 
-// `event` marks gifts of a season event: never for sale.
-export type Decor = { id: DecorId, slot: DecorSlot, price: number, event?: SeasonEventId }
+// `event` marks gifts of a season event, `streak` those for caring that many days in a row:
+// never for sale.
+export type Decor = { id: DecorId, slot: DecorSlot, price: number, event?: SeasonEventId, streak?: number }
 
 // Everything the coins can buy, cheapest first in each place. One item shows per place;
 // an empty place keeps the island as it always was. A day of play earns roughly 150-180.
@@ -32,6 +33,8 @@ export const DECOR: readonly Decor[] = [
   { id: 'sky-moon', slot: 'sky', price: 0, event: 'chuseok' },
   { id: 'yard-pumpkins', slot: 'yard', price: 0, event: 'harvest' },
   { id: 'yard-tree', slot: 'yard', price: 0, event: 'christmas' },
+  { id: 'yard-swing', slot: 'yard', price: 0, streak: 7 },
+  { id: 'sky-star', slot: 'sky', price: 0, streak: 30 },
 ]
 
 export const DECOR_SLOTS: readonly DecorSlot[] = ['garden', 'yard', 'roof', 'season', 'sky']

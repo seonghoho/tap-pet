@@ -1,6 +1,6 @@
 import type { DecorId, PetPromise, PetState } from '~/types/pet'
 import { getLocalDateKey } from '~/utils/petDailyGoal'
-import { addCoins, getDecor } from '~/utils/petIsland'
+import { addCoins, getDecor, receiveDecor } from '~/utils/petIsland'
 
 // "Come back tomorrow": made when the housewarming gift is opened, kept from the next day on.
 // Coming later than tomorrow is fine; the gift waits.
@@ -30,17 +30,8 @@ export function openPromisedGift(state: PetState, now = Date.now()): PetState | 
   const { island } = state
   const gift = getPromisedGift(state)
   if ('coins' in gift) return { ...rest, island: addCoins(island, gift.coins) }
-  const slot = getDecor(gift.decor)!.slot
 
-  return {
-    ...rest,
-    island: {
-      ...island,
-      owned: [...island.owned, gift.decor],
-      // Whatever already stands there stays.
-      placed: island.placed[slot] ? island.placed : { ...island.placed, [slot]: gift.decor },
-    },
-  }
+  return { ...rest, island: receiveDecor(island, gift.decor) }
 }
 
 export function normalizePromise(value: unknown): Pick<PetState, 'promise'> {

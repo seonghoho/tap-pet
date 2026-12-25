@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { PetDailyGoalId, PetDailyGoalRewardFeedback, PetDailyGoalState, PetSeason, PetSpecies } from '~/types/pet'
+import type { PetGift, PetDailyGoalId, PetDailyGoalRewardFeedback, PetDailyGoalState, PetSeason, PetSpecies } from '~/types/pet'
 import type { ActiveSeason } from '~/utils/petSeason'
 import type { PromisedGift } from '~/utils/petPromise'
 import { ALL_GOALS_BONUS, DAILY_GOALS, GOAL_SCORE, isGoalComplete } from '~/utils/petDailyGoal'
@@ -9,7 +9,7 @@ const props = defineProps<{
   goal: PetDailyGoalState
   feedback: PetDailyGoalRewardFeedback | null
   promise: { gift: PromisedGift, isReady: boolean } | null
-  streak: { current: number, best: number, caredToday: boolean } | null
+  streak: { current: number, best: number, caredToday: boolean, next: { gift: PetGift, daysLeft: number } | null } | null
   event: ActiveSeason | null
   season: PetSeason
   species: PetSpecies
@@ -57,6 +57,19 @@ const promiseText = computed(() => {
 
   return copy.title.replace('{item}', 'decor' in gift ? messages.value.island.items[gift.decor] : copy.coins.replace('{coins}', String(gift.coins)))
 })
+const nextGift = computed(() => {
+  const next = props.streak?.next
+  if (!next) return null
+  const { gift, daysLeft } = next
+  const isDecor = gift.kind === 'decor'
+  const item = isDecor ? messages.value.island.items[gift.decor] : messages.value.promise.coins.replace('{coins}', String(gift.coins))
+
+  return {
+    isDecor,
+    picture: isDecor ? `/ui/decor/${gift.decor}.webp` : '/ui/coin.webp',
+    text: messages.value.streak[daysLeft === 1 ? 'giftNext' : 'giftIn'].replace('{days}', String(daysLeft)).replace('{item}', item),
+  }
+})
 // The week fills up one flame at a time.
 const week = computed(() => {
   const current = props.streak?.current ?? 0
@@ -97,6 +110,10 @@ const week = computed(() => {
     <div class="week" aria-hidden="true">
       <img v-for="(lit, index) in week" :key="index" :class="{ 'week__off': !lit }" src="/ui/flame.webp" alt="">
     </div>
+    <p v-if="nextGift" class="streak-gift">
+      <img :class="{ photo: nextGift.isDecor }" :src="nextGift.picture" alt="">
+      <strong>{{ nextGift.text }}</strong>
+    </p>
     <p v-if="streak && streak.best > 1">{{ messages.streak.best.replace('{best}', String(streak.best)) }}</p>
   </section>
 </template>

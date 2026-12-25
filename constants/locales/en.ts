@@ -345,6 +345,11 @@ export const en = {
     keepGoing: 'Care today to make it day {next}',
     start: 'Care today to start a streak',
     best: 'Best {best} days',
+    giftIn: 'Gift in {days} more days of care: {item}',
+    giftNext: 'Gift for one more day of care: {item}',
+    stored: 'It is waiting in Dress up. Put it out whenever you like.',
+    locked: 'A gift for {days} days of care in a row.',
+    price: '{days} days',
   },
   dailyGoal: {
     heading: "Today's goals",
@@ -404,6 +409,8 @@ export const en = {
       'sky-moon': 'Moon rabbit',
       'yard-pumpkins': 'Pumpkin lantern',
       'yard-tree': 'Christmas tree',
+      'yard-swing': 'Swing',
+      'sky-star': 'Smiling star',
     },
   },
   actions: {

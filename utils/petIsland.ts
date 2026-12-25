@@ -42,10 +42,20 @@ export function takeVisitGift(island: PetIsland, today: string): PetIsland | nul
   return island.giftOn === today ? null : { ...addCoins(island, VISIT_COINS), giftOn: today }
 }
 
+// A gift goes out at once, but never in place of something its owner put there.
+// (`over` names one that came by itself and may step aside.)
+export function receiveDecor(island: PetIsland, id: DecorId, over?: DecorId): PetIsland {
+  const { slot } = getDecor(id)!
+  const standing = island.placed[slot]
+  const isFree = !standing || standing === over
+
+  return { ...island, owned: [...island.owned, id], placed: isFree ? { ...island.placed, [slot]: id } : island.placed }
+}
+
 // Buys an item and puts it on the island. Null when it is unknown, owned or too expensive.
 export function buyDecor(island: PetIsland, id: DecorId): PetIsland | null {
   const decor = getDecor(id)
-  if (!decor || decor.event || island.owned.includes(id) || island.coins < decor.price) return null
+  if (!decor || decor.event || decor.streak || island.owned.includes(id) || island.coins < decor.price) return null
 
   return {
     ...island,

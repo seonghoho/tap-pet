@@ -467,6 +467,74 @@ function christmasTree(): Decoration {
   }
 }
 
+// Gifts for caring day after day. ---------------------------------------------------------
+
+function swing(): Decoration {
+  const legs = clay([1, -1].flatMap((side): Blob[] => [
+    { at: [side * 0.62, 0.03, 0.3], r: 0.055, to: [side * 0.5, 1.12, 0], r2: 0.05 },
+    { at: [side * 0.62, 0.03, -0.3], r: 0.055, to: [side * 0.5, 1.12, 0], r2: 0.05, melt: 0.03 },
+  ]).concat({ at: [-0.56, 1.13, 0], r: 0.055, to: [0.56, 1.13, 0], r2: 0.055, melt: 0.04 }), '#fff3dd', 0.03)
+  const leaves = clay([[-0.5, 1.16, 0.05], [-0.38, 1.2, 0.03], [0.4, 1.19, 0.03], [0.52, 1.15, 0.05], [-0.56, 0.98, 0.08], [0.57, 0.97, 0.08]].map(([x, y, z]): Blob => ({
+    at: [x!, y!, z!], r: [0.1, 0.07, 0.08], melt: 0.03,
+  })), '#86cf7a', 0.024)
+  const flowers = ([[-0.46, 1.2, 0.1, '#ff8fb0'], [-0.57, 1.06, 0.12, '#ffd34f'], [0.45, 1.21, 0.1, '#ffffff'], [0.57, 1.04, 0.12, '#ff8fb0']] as const).map(([x, y, z, color]) => {
+    const flower = clay([
+      ...Array.from({ length: 5 }, (_, i): Blob => ({ at: [Math.sin(i * 1.257) * 0.045, Math.cos(i * 1.257) * 0.045, 0], r: [0.036, 0.036, 0.022] })),
+    ], color, 0.014, [{ at: [0, 0, 0.02], r: [0.028, 0.028, 0.05], color: color === '#ffd34f' ? '#ff9a4a' : '#ffc23d', soft: 0.008 }])
+    flower.position.set(x, y, z)
+
+    return flower
+  })
+  // Everything that swings hangs from the bar.
+  const hanging = group(
+    clay([1, -1].map((side): Blob => ({ at: [side * 0.27, 0, 0], r: 0.017, to: [side * 0.25, -0.76, 0], r2: 0.017 })), '#b67c5a', 0.016),
+    clay([{ at: [-0.27, -0.79, 0], r: 0.055, to: [0.27, -0.79, 0], r2: 0.055 }, { at: [0, -0.79, 0], r: [0.33, 0.045, 0.14], melt: 0.03 }], '#d99a5b', 0.026),
+    clay([{ at: [0, -0.71, 0], r: [0.22, 0.06, 0.12] }], '#ff9fbb', 0.024),
+  )
+  hanging.position.y = 1.12
+
+  const frame = group(legs, leaves, ...flowers, hanging)
+  frame.scale.setScalar(0.84)
+
+  return { root: group(frame), update: (time) => { hanging.rotation.x = Math.sin(time * 1.5) * 0.3 } }
+}
+
+function smilingStar(): Decoration {
+  const shine = (mesh: Mesh, color: string, power: number): Mesh => {
+    const material = mesh.material as MeshStandardMaterial
+    material.emissive.set(color)
+    material.emissiveIntensity = power
+
+    return mesh
+  }
+  const points = (reach: number, thick: number): Blob[] => Array.from({ length: 5 }, (_, i): Blob => ({
+    at: [0, 0, 0], r: thick, to: [Math.sin(i * 1.257) * reach, Math.cos(i * 1.257) * reach, 0], r2: thick * 0.42, melt: thick * 0.5,
+  }))
+  const star = shine(clay(points(0.72, 0.4), '#ffdc5e', 0.034, [
+    { at: [0.33, -0.08, 0.36], r: [0.1, 0.06, 0.4], color: '#ff8f80', soft: 0.04, mirror: true },
+    // A smile: a round mouth with its upper half painted over again.
+    { at: [0, -0.09, 0.42], r: [0.115, 0.095, 0.4], color: '#c9463a', soft: 0.01 },
+    { at: [0, -0.02, 0.42], r: [0.16, 0.085, 0.4], color: '#ffdc5e', soft: 0.01 },
+    { at: [0.17, 0.06, 0.4], r: [0.075, 0.105, 0.4], color: '#4a2b2f', soft: 0.01, mirror: true },
+  ]), '#ffb92e', 0.32)
+  const little = ([['#ffb3cf', '#ff7fae', 1.15], ['#a9d8ff', '#6bb4ff', 1.32], ['#c9f0b8', '#8bd47a', 1.24]] as const).map(([color, glow, reach], i) => ({
+    mesh: shine(clay(points(0.15, 0.08), color, 0.024), glow, 0.3), reach, i,
+  }))
+
+  return {
+    root: group(star, ...little.map(({ mesh }) => mesh)),
+    update(time) {
+      star.rotation.z = Math.sin(time * 0.7) * 0.1
+      star.position.y = Math.sin(time * 0.9) * 0.08
+      for (const { mesh, reach, i } of little) {
+        const angle = time * 0.25 + i * 2.1
+        mesh.position.set(Math.cos(angle) * reach, Math.sin(angle) * reach * 0.8, 0.1)
+        mesh.rotation.z = -angle
+      }
+    },
+  }
+}
+
 const BUILDERS: Partial<Record<DecorId, () => Decoration>> = {
   'garden-picnic': picnic,
   'garden-pond': pond,
@@ -483,6 +551,8 @@ const BUILDERS: Partial<Record<DecorId, () => Decoration>> = {
   'sky-moon': moon,
   'yard-pumpkins': pumpkins,
   'yard-tree': christmasTree,
+  'yard-swing': swing,
+  'sky-star': smilingStar,
 }
 
 export function buildDecor(id: DecorId): Decoration | null {
