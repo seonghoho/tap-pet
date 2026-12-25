@@ -22,6 +22,7 @@ import { Particles, createBall, createPillow, createRainCloud, createSnack, crea
 import { furClock, thinFur } from './fur'
 import { Housemates, type Mate } from './housemates'
 import { HAT_HEIGHT } from './outfits'
+import { Meeting, SCENE_KINDS } from './meeting'
 import { PetModel, type Quality, sculptFriend } from './pet'
 import { type AnyRound, createRound } from './games'
 import { RopeRound } from './jumpRope'
@@ -161,6 +162,10 @@ export class GameStage {
   private readonly walkTo = new Vector2()
   private facing = 0
   private nextWalk = 3
+  // A resting friend is over for a moment.
+  private meeting: Meeting | null = null
+  private nextMeeting = 14
+  private sparkAt = 0
   private readonly drops = { next: 0 }
   private backdropKey = ''
 
@@ -429,6 +434,7 @@ export class GameStage {
     this.onRound = onRound
     this.world?.setClear(true)
     this.mates.root.visible = false
+    this.meeting = null
     this.steerX = 0
     this.steerKey = 0
     this.orbitTarget = 0
@@ -498,7 +504,42 @@ export class GameStage {
     ray.setFromCamera(new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2), this.camera)
     this.touchedAt = this.time
 
-    return this.mates.stroke(ray.ray, this.time, this.particles)
+    const stroked = this.mates.stroke(ray.ray, this.time, this.particles)
+    // Wide awake now, and wants to come over.
+    if (stroked && !this.meeting) this.meet(stroked)
+
+    return stroked !== null
+  }
+
+  private meet(guest: PetSpecies): void {
+    const side = this.mates.sideOf(guest)
+    if (side) this.meeting = new Meeting(guest, side, SCENE_KINDS[Math.floor(Math.random() * SCENE_KINDS.length)]!)
+  }
+
+  // Runs the scene two friends are in, and starts one now and then.
+  private stageMeeting(dt: number, isFree: boolean): void {
+    if (isFree && !this.meeting && this.time > this.nextMeeting) {
+      const { awake } = this.mates
+      if (awake.length) this.meet(awake[Math.floor(Math.random() * awake.length)]!)
+      else this.nextMeeting = this.time + 5
+    }
+    const { meeting } = this
+    if (!meeting) return
+    const { x, z } = this.spot.position
+    const isHostHere = Math.hypot(meeting.hostAt[0] - x, meeting.hostAt[1] - z) < 0.06
+    meeting.step(dt, isHostHere && this.mates.isAt(meeting.guest, meeting.guestAt))
+    // Care, a stroke or a game comes first.
+    if (!isFree || meeting.isOver || !this.mates.sideOf(meeting.guest)) {
+      this.meeting = null
+      this.nextMeeting = this.time + 25 + Math.random() * 20
+      this.nextWalk = this.time + 1.5
+      return
+    }
+    this.walkTo.set(...meeting.hostAt)
+    if (meeting.isActing && this.time > this.sparkAt) {
+      this.sparkAt = this.time + 0.5
+      this.particles.emit(meeting.sparks, 1, { x: 0, y: this.spot.position.y + 2.2, z: 0.9 }, 0.9)
+    }
   }
 
   // Where speech bubbles point: just over the crown, or the hat, in CSS pixels.
@@ -524,7 +565,7 @@ export class GameStage {
     this.entrance = Math.min(1, this.entrance + dt * 1.8)
     this.walk(dt)
     this.direct(dt)
-    this.mates.update(dt, this.time, { night: this.night, still: this.still, cheering: this.time < this.cheerUntil, watchX: this.spot.position.x }, this.particles)
+    this.mates.update(dt, this.time, { night: this.night, still: this.still, cheering: this.time < this.cheerUntil, watchX: this.spot.position.x, meeting: this.meeting }, this.particles)
     this.frameShot(dt)
     this.world?.update(this.still ? 0 : dt, this.still ? 0 : this.time)
     this.particles.update(dt)
@@ -535,7 +576,7 @@ export class GameStage {
   }
 
   private isResting(): boolean {
-    return this.quality === 'medium' && !this.round && !this.action && this.entrance === 1 && this.shotBlend === 1
+    return this.quality === 'medium' && !this.round && !this.action && !this.meeting && this.entrance === 1 && this.shotBlend === 1
       && this.time > this.cheerUntil && this.time - this.touchedAt > REST_AFTER
   }
 
@@ -642,7 +683,9 @@ export class GameStage {
 
     const calm = !this.action && this.time > this.pettedUntil && this.time > this.cheerUntil && !this.still
     const strolls = this.mood === 'fine' || this.mood === 'happy' || this.mood === 'excited'
-    if (calm && strolls && this.time > this.nextWalk) {
+    this.stageMeeting(dt, calm && strolls)
+    const { meeting } = this
+    if (calm && strolls && !meeting && this.time > this.nextWalk) {
       const angle = Math.random() * Math.PI * 2
       const reach = Math.sqrt(Math.random())
       this.walkTo.set(Math.cos(angle) * reach * (this.mates.count > 0 ? 0.45 : 0.95), 0.25 + Math.sin(angle) * reach * 0.75)
@@ -660,17 +703,18 @@ export class GameStage {
     }
     position.y = groundHeight(position.x, position.z) + 0.05
     // Walks at an angle, always coming back to face you.
-    const heading = moving ? MathUtils.clamp(Math.atan2(dx, dz), -1.15, 1.15) : this.orbit * 0.8
+    const heading = moving ? MathUtils.clamp(Math.atan2(dx, dz), -1.15, 1.15) : this.orbit * 0.8 + (meeting?.hostTurn ?? 0)
+    const role = meeting?.host
     this.facing = MathUtils.damp(this.facing, heading, 7, dt)
     this.spot.rotation.y = this.facing
 
     this.pet?.update(dt, this.time, {
       mood: this.mood,
-      action: this.action,
+      action: this.action ?? role?.action ?? null,
       walk: moving ? 1 : 0,
       look: moving ? { x: 0, y: 0 } : this.look,
-      petted: this.time < this.pettedUntil,
-      cheering: this.time < this.cheerUntil,
+      petted: this.time < this.pettedUntil || (role?.petted ?? false),
+      cheering: this.time < this.cheerUntil || (role?.cheering ?? false),
       still: this.still,
     })
   }
