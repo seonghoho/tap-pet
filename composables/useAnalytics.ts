@@ -18,6 +18,8 @@ export type AnalyticsEvents = {
   care_limit_reached: { level: number }
   care_recharge_used: Record<string, never>
   daily_goal_claimed: { streak: number, goal: string, all: boolean }
+  friend_invited: { species: PetSpecies, friends: number, coins_left: number }
+  friend_called: { species: PetSpecies, friends: number }
   decor_bought: { item: string, coins_left: number }
   welcome_step: { done: 'pat' | 'care' | 'gift' }
   tomorrow_gift_opened: { streak: number }
@@ -29,7 +31,7 @@ export type AnalyticsEvents = {
   notifications_toggled: { enabled: boolean }
   notification_shown: { status: PetStatus }
   share_card_created: { result: 'shared' | 'downloaded', format: 'video' | 'photo', source: 'panel' | 'celebration' | 'challenge' }
-  celebration_shown: { kind: 'level' | 'streak' | 'season', value: number }
+  celebration_shown: { kind: 'level' | 'streak' | 'season' | 'friend', value: number }
   backup_exported: Record<string, never>
   backup_imported: { ok: boolean }
   pin_tip_dismissed: { tip: 'install' | 'notify' | 'send' | 'pin' }

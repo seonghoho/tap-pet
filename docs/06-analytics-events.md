@@ -22,7 +22,9 @@
 | 바이럴 계수 (K) | 공유 1건당 `pet_created(source=invite)` 수 × 활성 사용자당 공유 수 | `share_card_created`, `invite_landed`, `pet_created` |
 | 도전장 전환 | `challenge_landed` → `game_started(source=challenge)` 비율, `game_started` 중 `again` 비율 | |
 | 설치·알림 효과 | `app_opened` 한 사용자의 D7 재방문율을 나머지와 비교 | `app_installed`, `app_opened`, `notifications_toggled` |
-| 시즌 이벤트 참여 | 이벤트 기간 활성 사용자 중 `season_stamp` 1개 이상 비율, 1개 → 5개 완주율, 이벤트 밖 기간과 재방문율 비교 | `season_stamp` |
+| 시즌 이벤트 참여 | 이벤트 기간 활성 사용자 중 `season_stamp` 1개 이상 비율, 1개 → 5개 완주율, 이벤트 밖 기간과 재방문율 비교 | `friend_invited` | `species`, `friends`, `coins_left` | 코인으로 새 친구를 데려옴. `friends`는 이제 함께 사는 수 |
+| `friend_called` | `species`, `friends` | 쉬던 친구를 불러 바꿔 돌봄 |
+| `season_stamp` |
 | 구매 전환 | `checkout_started` → `purchase_completed` 비율, 상점 노출 대비 구매율 | `shop_viewed`, `checkout_started`, `purchase_completed` |
 
 ## 첫 주 퍼널
@@ -57,7 +59,7 @@
 | `notifications_toggled` | `enabled` | 알림 설정을 켜거나 끔 (권한 허용 후) |
 | `notification_shown` | `status` | 브라우저 알림을 실제로 띄움 |
 | `share_card_created` | `result` (`shared`/`downloaded`), `format` (`video`/`photo`), `source` (`panel`/`celebration`/`challenge`) | 친구 카드 공유 또는 저장 |
-| `celebration_shown` | `kind` (`level`/`streak`/`season`), `value` | 레벨 업 또는 연속 돌봄 3·7·14·30·50·100일 축하 카드 |
+| `celebration_shown` | `kind` (`level`/`streak`/`season`/`friend`), `value` | 레벨 업 또는 연속 돌봄 3·7·14·30·50·100일, 새 친구 축하 카드 |
 | `backup_exported` | – | 백업 코드 복사 성공 |
 | `backup_imported` | `ok` | 백업 코드 불러오기 시도 |
 | `pin_tip_dismissed` | `tip` (`install`/`notify`/`send`/`pin`) | 홈 화면 설치, 알림, PC로 보내기, 탭 고정 안내를 닫음 (알림은 답한 뒤에도) |

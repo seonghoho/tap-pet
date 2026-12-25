@@ -188,6 +188,37 @@ test('the pet can be renamed in settings', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('모찌')
 })
 
+test('a second friend moves in, and the first comes back as it was', async ({ page }) => {
+  await seedPet(page, { coins: 350, level: 4 })
+  await page.goto('/')
+  await expect(page.locator('.world--live')).toBeVisible({ timeout: 20_000 })
+  // Enough coins for the first time: the menu points at the friend book, and opens it.
+  await expect(page.locator('.rail__item--alert')).toContainText('성장')
+  await page.getByRole('button', { name: '성장', exact: true }).click()
+  const sheet = page.getByRole('dialog', { name: '성장' })
+  await expect(sheet).toContainText('1/6')
+  await sheet.getByRole('button', { name: /토끼/ }).click()
+  await sheet.getByRole('textbox').fill('달이')
+  await sheet.getByRole('button', { name: '300에 초대하기' }).click()
+
+  await expect(page.getByRole('dialog', { name: '달이, 어서 와!' })).toContainText('2/6')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('달이')
+  await expect(page.locator('.plate__level')).toContainText('Lv.1')
+  await expect(page.locator('.purse')).toContainText('50')
+
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('달이')
+  await page.getByRole('button', { name: '성장', exact: true }).click()
+  await sheet.getByRole('button', { name: '친구 도감' }).click()
+  await sheet.getByRole('button', { name: /고양이/ }).click()
+  await expect(sheet).toContainText('코인 550개만 더')
+  await sheet.getByRole('button', { name: /콩이/ }).click()
+  await sheet.getByRole('button', { name: '콩이 부르기' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('콩이')
+  await expect(page.locator('.plate__level')).toContainText('Lv.4')
+})
+
 test('a full round of the mini game counts, rewards, and offers a dare', async ({ page }) => {
   test.skip(test.info().project.name !== 'mobile-chrome', 'a real 30-second round; once is enough')
   test.setTimeout(150_000)

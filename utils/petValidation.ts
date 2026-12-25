@@ -26,6 +26,7 @@ import type {
 } from '~/types/pet'
 import { normalizeActionLimit } from '~/utils/petActionLimit'
 import { createDailyGoal, normalizeDailyGoalState } from '~/utils/petDailyGoal'
+import { normalizeFriends } from '~/utils/petFriends'
 import { normalizeGrowth } from '~/utils/petGrowth'
 import { createIsland, normalizeIsland } from '~/utils/petIsland'
 import { createPetPersonalityState, normalizePetPersonalityState } from '~/utils/petPersonality'
@@ -165,6 +166,7 @@ function parseStoredPetStateV2(value: Record<string, unknown>, now: number): Pet
     season: normalizePetSeason(value.season),
     ...normalizeWelcome(value.welcome),
     ...normalizePromise(value.promise),
+    ...normalizeFriends(value.friends, species, now),
     lastUpdatedAt,
     lastPlayedAt: normalizeTimestamp(value.lastPlayedAt, now),
   }

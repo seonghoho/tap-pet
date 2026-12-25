@@ -2,15 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { isSuggestedName } from '~/constants/petNames'
 import { useHead } from '#app'
-import type { DecorId, PetAction, PetDailyGoalId, PetOutfitId, PetSettings, PetSpecies, PetStatus } from '~/types/pet'
+import type { DecorId, PetAction, PetDailyGoalId, PetOutfitId, PetSettings, PetSpecies, PetState, PetStatus } from '~/types/pet'
 import { facePath } from '~/utils/petArt'
 import { getDisguiseTitleValue, getTabPresentation, svgToDataUrl } from '~/utils/tabPresentation'
 import { isGoalComplete } from '~/utils/petDailyGoal'
 import { getDecor, getLevelUpCoins } from '~/utils/petIsland'
 import { type PetLevelUnlock, getAvailableLevelUnlocks } from '~/utils/petLevelUnlocks'
+import { countFriends, getFriendPrice, getIslandLevel } from '~/utils/petFriends'
 import { pickVoiceLine } from '~/utils/petVoice'
 import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
+import { FRIEND_PRICES } from '~/constants/island'
 import { SEASON_STAMPS } from '~/constants/seasons'
 import type { GameId } from '~/game/round'
 import { GAME_RECORD_KEY, bestOf, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
@@ -47,6 +49,8 @@ const browsing = ref<PetSpecies>('cat')
 const tryOn = ref<PetOutfitId | null | undefined>(undefined)
 // The dress-up sheet has two sides: the island and the wardrobe.
 const dressing = ref<'island' | 'outfit'>('island')
+// The grow sheet: the friend who is out, or everyone.
+const growing = ref<'grow' | 'friends'>('grow')
 const tryDecor = ref<DecorId | null>(null)
 const world = ref<RoundWorld & { stroke: () => void, celebrateCare: () => void } | null>(null)
 const isWorldLive = ref(false)
@@ -63,6 +67,7 @@ const gameRecord = ref(normalizeGameRecord(null))
 let afterGame: Celebration | null = null
 let waiting: Celebration[] = []
 const seenSeason = ref('')
+const hasSeenBook = ref(false)
 const { playSound, restoreSound } = useSound()
 const viewport = ref({ width: 1280, height: 800 })
 const isTouch = ref(false)
@@ -81,6 +86,7 @@ const celebration = ref<Celebration | null>(null)
 // to N in one go; that is not an extension, so we compare against this baseline.
 let seenStreak: number | null = null
 
+const BOOK_SEEN_KEY = 'tab-pet:friends-seen'
 const SEASON_SEEN_KEY = 'tab-pet:season-seen'
 let colorSchemeQuery: MediaQueryList | null = null
 
@@ -101,6 +107,7 @@ onMounted(() => {
   restoreSound()
   try {
     seenSeason.value = localStorage.getItem(SEASON_SEEN_KEY) ?? ''
+    hasSeenBook.value = localStorage.getItem(BOOK_SEEN_KEY) === '1'
   } catch {
     // Blocked storage: the greeting simply shows.
   }
@@ -170,7 +177,7 @@ const stageStatus = computed<PetStatus>(() => (currentPet.value && !visit.value 
 const stageSpecies = computed<PetSpecies>(() => visit.value?.species ?? currentPet.value?.species ?? browsing.value)
 const stageOutfit = computed(() => (visit.value ? visit.value.outfit : currentPet.value ? shownOutfit.value : null))
 const shownOutfit = computed(() => (tryOn.value === undefined ? ownedOutfit.value : tryOn.value))
-const unlockIds = computed(() => getAvailableLevelUnlocks((visit.value ?? currentPet.value?.growth)?.level ?? 1).map((unlock) => unlock.id))
+const unlockIds = computed(() => getAvailableLevelUnlocks(visit.value?.level ?? (currentPet.value ? getIslandLevel(currentPet.value as PetState) : 1)).map((unlock) => unlock.id))
 const isWide = computed(() => viewport.value.width >= 860)
 const canClaim = computed(() => pet.dailyGoal.value?.goals.some((goal) => isGoalComplete(goal) && goal.claimedAt === null) ?? false)
 const shownDecor = computed(() => {
@@ -238,9 +245,15 @@ const speech = computed(() =>
     seed: voiceSeed.value,
   }),
 )
+// Pointed out once: the first time there are coins enough for a second friend.
+const canMeetFirst = computed(() => {
+  const own = currentPet.value
+
+  return Boolean(own && !own.friends?.length && !hasSeenBook.value && own.island.coins >= FRIEND_PRICES[0]!)
+})
 const menu = computed(() => [
   { id: 'goal' as const, icon: 'gift', label: messages.value.game.goal, alert: canClaim.value },
-  { id: 'grow' as const, icon: 'grow', label: messages.value.game.grow, alert: false },
+  { id: 'grow' as const, icon: 'grow', label: messages.value.game.grow, alert: canMeetFirst.value },
   { id: 'closet' as const, icon: 'closet', label: messages.value.game.closet, alert: false },
   { id: 'settings' as const, icon: 'settings', label: messages.value.game.settings, alert: false },
 ])
@@ -385,7 +398,7 @@ function showCelebration(next: Celebration): void {
   sheet.value = null
   playSound('cheer')
   world.value?.cheer()
-  trackEvent('celebration_shown', { kind: next.kind, value: next.kind === 'level' ? next.level : next.kind === 'streak' ? next.days : next.stamps })
+  trackEvent('celebration_shown', { kind: next.kind, value: next.kind === 'level' ? next.level : next.kind === 'streak' ? next.days : next.kind === 'friend' ? next.count : next.stamps })
 }
 
 function closeCelebration(): void {
@@ -484,6 +497,31 @@ function handleBuyDecor(id: DecorId): void {
   playSound('cheer')
   world.value?.cheer()
   trackEvent('decor_bought', { item: id, coins_left: currentPet.value?.island.coins ?? 0 })
+}
+
+watch(() => sheet.value === 'grow' && growing.value === 'friends', (isOpen) => {
+  if (!isOpen || hasSeenBook.value) return
+  hasSeenBook.value = true
+  try {
+    localStorage.setItem(BOOK_SEEN_KEY, '1')
+  } catch {
+    // It is pointed out again next visit.
+  }
+})
+
+function handleInvite(species: PetSpecies, name: string): void {
+  if (!pet.meetFriend(species, name)) return
+  const friends = countFriends(currentPet.value as PetState)
+  trackEvent('friend_invited', { species, friends, coins_left: currentPet.value?.island.coins ?? 0 })
+  showCelebration({ kind: 'friend', count: friends, total: FRIEND_PRICES.length + 1 })
+}
+
+function handleCall(species: PetSpecies): void {
+  if (!pet.switchFriend(species)) return
+  openSheet(null)
+  world.value?.cheer()
+  say(messages.value.friends.back, 4000)
+  trackEvent('friend_called', { species, friends: countFriends(currentPet.value as PetState) })
 }
 
 function handleToggleDecor(id: DecorId): void {
@@ -593,6 +631,7 @@ function settleRound(game: GameId, score: number): RoundOutcome {
 }
 
 function openSheet(id: SheetId | null): void {
+  if (id === 'grow' && canMeetFirst.value) growing.value = 'friends'
   playSound('tap')
   sheet.value = sheet.value === id ? null : id
   tryOn.value = undefined
@@ -813,17 +852,35 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
               :species="currentPet.species"
               @claim="handleClaimDailyGoal"
             />
-            <GrowSheet
-              v-else-if="sheet === 'grow' && pet.levelProgress.value && pet.affinityProgress.value"
-              :species="currentPet.species"
-              :name="currentPet.name"
-              :level="currentPet.growth.level"
-              :level-progress="pet.levelProgress.value"
-              :affinity-progress="pet.affinityProgress.value"
-              :personality="currentPet.personality"
-              :streak-days="pet.streakInfo.value?.current ?? 0"
-              :outfit="ownedOutfit"
-            />
+            <template v-else-if="sheet === 'grow'">
+              <div class="tabs" role="group" :aria-label="messages.game.grow">
+                <button type="button" :aria-pressed="growing === 'grow'" @click="growing = 'grow'">{{ messages.game.grow }}</button>
+                <button type="button" :aria-pressed="growing === 'friends'" @click="growing = 'friends'">{{ messages.friends.title }}</button>
+              </div>
+              <FriendBook
+                v-if="growing === 'friends'"
+                :species="currentPet.species"
+                :name="currentPet.name"
+                :level="currentPet.growth.level"
+                :friends="(currentPet as PetState).friends ?? []"
+                :price="getFriendPrice(currentPet as PetState)"
+                :coins="currentPet.island.coins"
+                @call="handleCall"
+                @invite="handleInvite"
+              />
+              <GrowSheet
+                v-else-if="pet.levelProgress.value && pet.affinityProgress.value"
+                :island-level="getIslandLevel(currentPet as PetState)"
+                :species="currentPet.species"
+                :name="currentPet.name"
+                :level="currentPet.growth.level"
+                :level-progress="pet.levelProgress.value"
+                :affinity-progress="pet.affinityProgress.value"
+                :personality="currentPet.personality"
+                :streak-days="pet.streakInfo.value?.current ?? 0"
+                :outfit="ownedOutfit"
+              />
+            </template>
             <template v-else-if="sheet === 'closet'">
               <div class="tabs" role="group" :aria-label="messages.game.closet">
                 <button type="button" :aria-pressed="dressing === 'island'" @click="dressing = 'island'">{{ messages.island.tabIsland }}</button>

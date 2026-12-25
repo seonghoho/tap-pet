@@ -9,6 +9,8 @@ const props = defineProps<{
   species: PetSpecies
   name: string
   level: number
+  // The best level of anyone living here: the island keeps those rewards.
+  islandLevel: number
   levelProgress: ProgressInfo
   affinityProgress: AffinityProgressInfo
   personality: PetPersonalityState
@@ -63,7 +65,7 @@ const unlocks = computed(() =>
   PET_LEVEL_UNLOCKS.map((unlock) => ({
     ...messages.value.levelUnlocks.rewards[unlock.id],
     id: unlock.id,
-    open: unlock.requiredLevel <= props.level,
+    open: unlock.requiredLevel <= props.islandLevel,
     requirement: messages.value.levelUnlocks.levelRequirement.replace('{level}', String(unlock.requiredLevel)),
   })),
 )

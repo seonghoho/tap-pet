@@ -47,6 +47,7 @@ import {
   resolveDailyGoalForToday,
   getLocalDateKey,
 } from '~/utils/petDailyGoal'
+import { callFriend, getIslandLevel, inviteFriend } from '~/utils/petFriends'
 import { addAffinityExp, addLevelExp, getAffinityLevel, getAffinityProgress, getLevelProgress } from '~/utils/petGrowth'
 import { getActiveSeason, stampSeason } from '~/utils/petSeason'
 import { addCoins, buyDecor, getLevelUpCoins, takeVisitGift, toggleDecor } from '~/utils/petIsland'
@@ -359,7 +360,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
           didAffinityLevelUp: nextAffinityLevel > previousAffinityLevel,
           wasReduced: result.wasReduced,
           createdAt: resolvedAt,
-          levelUnlocks: getLevelUnlocksForTransition(previousState.growth.level, result.growth.level),
+          levelUnlocks: getNewUnlocks(previousState, result.growth.level),
           personalityReveal: revealFeedback,
           personalityBonus: personalityBonus ?? undefined,
           streakGift: gifted?.gift,
@@ -478,7 +479,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     const before = state.growth.level
     const growth = addAffinityExp(addLevelExp(state.growth, reward.exp), reward.affinityExp)
     if (growth.level > before) {
-      lastLevelUp.value = { from: before, level: growth.level, unlocks: getLevelUnlocksForTransition(before, growth.level) }
+      lastLevelUp.value = { from: before, level: growth.level, unlocks: getNewUnlocks(state, growth.level) }
     }
 
     return {
@@ -486,6 +487,40 @@ export function usePetStore(options: PetStoreOptions = {}) {
       growth,
       island: addCoins(state.island, reward.coins + getLevelUpCoins(before, growth.level)),
     }
+  }
+
+  // What another friend already earned for the island is not new.
+  function getNewUnlocks(before: PetState, level: number): PetLevelUnlock[] {
+    return getLevelUnlocksForTransition(getIslandLevel(before), level)
+  }
+
+  function meetFriend(species: PetSpecies, name: string): boolean {
+    return changeFriend((state, at) => inviteFriend(state, species, name, at))
+  }
+
+  function switchFriend(species: PetSpecies): boolean {
+    return changeFriend((state, at) => callFriend(state, species, at))
+  }
+
+  function changeFriend(change: (state: PetState, at: number) => PetState | null): boolean {
+    settleGoalDay()
+    // Whoever goes to rest does so with its needs up to date.
+    applyLiveDecay()
+    const at = Date.now()
+    const next = petState.value && change(petState.value, at)
+    if (!next) return false
+    // Care still under way was for the other one.
+    actionGeneration.value += 1
+    latestActionRunId.value += 1
+    activeReaction.value = null
+    lastCareFeedback.value = null
+    pendingPersonalityReveal.value = null
+    returnReport.value = null
+    lastLevelUp.value = null
+    startLiveDecay(at)
+    commitState(next)
+
+    return true
   }
 
   function recordPat(): void {
@@ -733,6 +768,8 @@ export function usePetStore(options: PetStoreOptions = {}) {
     grantRewardedAdActions,
     claimDailyGoalReward,
     finishMiniGame,
+    meetFriend,
+    switchFriend,
     recordPat,
     skipGameGoal,
     buyIslandDecor,
