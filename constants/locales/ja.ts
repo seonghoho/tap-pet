@@ -2,6 +2,8 @@
 export const ja = {
   app: {
     name: 'Tab Pet',
+    // The tab's title, and the one search results show, before anyone lives here.
+    title: 'Tab Pet · タブに住む小さな友だち',
     reset: 'リセット',
     loading: '読み込み中',
     restoring: 'ローカルのタブ状態を復元中',

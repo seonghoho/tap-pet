@@ -725,3 +725,25 @@ test('the round of the week keeps its own best and can be tried again', async ({
   await page.getByRole('button', { name: '다시 도전' }).click()
   await expect(page.locator('.snack__rival')).toContainText('다음 별')
 })
+
+test('the tab says what this is to newcomers, and never gives a work tab away', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.adopt')).toBeVisible()
+  expect(await page.title()).toMatch(/^Tab Pet · /)
+
+  await seedPet(page)
+  await page.addInitScript(() => {
+    const titles = new Set<string>()
+    Object.assign(window, { titles })
+    // Skips the one that comes with the page: the very next line of it is changed at once.
+    document.addEventListener('DOMContentLoaded', () => {
+      const note = () => titles.add(document.title)
+      note()
+      new MutationObserver(note).observe(document.head, { childList: true, subtree: true, characterData: true })
+    })
+  })
+  await page.goto('/?again')
+  await expect(page.locator('.dock')).toBeVisible()
+  await page.waitForTimeout(1000)
+  expect(await page.evaluate(() => [...(window as unknown as { titles: Set<string> }).titles])).toEqual(['프로젝트 대시보드'])
+})
