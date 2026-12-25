@@ -2337,3 +2337,66 @@ textarea:focus {
     top: 118px;
   }
 }
+
+/* The friend book ---------------------------------------------------------- */
+
+.friend .photo {
+  transition: filter 0.2s, opacity 0.2s;
+}
+
+.friend--unmet:not([aria-pressed="true"]) .photo {
+  filter: brightness(0);
+  opacity: 0.2;
+}
+
+[data-theme="dark"] .friend--unmet:not([aria-pressed="true"]) .photo {
+  filter: brightness(0) invert(1);
+}
+
+.friend-offer {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  padding: 10px 14px;
+}
+
+.friend-offer .photo {
+  width: 76px;
+}
+
+.friend-offer strong {
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.friend-offer p {
+  color: var(--ink-soft);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.friend-offer > .button,
+.friend-offer__form,
+.friend-offer__state {
+  grid-column: 1 / -1;
+}
+
+.friend-offer .friend-offer__state {
+  color: var(--berry);
+  text-align: center;
+}
+
+.friend-offer__form {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.friend-offer__form input {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 400;
+  min-width: 0;
+  text-align: center;
+}

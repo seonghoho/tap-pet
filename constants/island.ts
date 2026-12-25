@@ -4,6 +4,8 @@ import type { DecorId, DecorSlot, SeasonEventId } from '~/types/pet'
 export const VISIT_COINS = 20
 export const LEVEL_UP_COINS = 30
 export const ROUND_COINS_MAX = 20
+// What the second, third... friend costs: a few days of play each, so all six take over a month.
+export const FRIEND_PRICES: readonly number[] = [300, 600, 900, 1200, 1500]
 
 // `event` marks gifts of a season event, `streak` those for caring that many days in a row:
 // never for sale.

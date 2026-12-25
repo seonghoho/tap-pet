@@ -259,8 +259,21 @@ export type PetState = {
   welcome?: PetWelcome
   // A gift for coming back tomorrow (utils/petPromise.ts).
   promise?: PetPromise
+  // Friends who live here too but are resting (utils/petFriends.ts).
+  friends?: PetFriend[]
   lastUpdatedAt: number
   lastPlayedAt: number
+}
+
+export type PetFriend = {
+  species: PetSpecies
+  name: string
+  stats: PetStats
+  growth: PetGrowth
+  personality: PetPersonalityState
+  outfit: PetOutfitId | null
+  // How long ago it had played when it went to rest.
+  sincePlay: number
 }
 
 // The local date it was made on, and whether its person has been told.

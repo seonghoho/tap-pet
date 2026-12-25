@@ -7,6 +7,7 @@ type Seed = {
   recharged?: boolean
   level?: number
   exp?: number
+  coins?: number
   // Days in a row up to yesterday.
   streak?: number
   // Whichever season event is on has greeted already, unless a test says otherwise.
@@ -46,6 +47,7 @@ export async function seedPet(page: Page, seed: Seed = {}): Promise<void> {
       personality: { personality: null, earlyActionCounts: { feed: 1, play: 1, sleep: 0, wash: 0 }, assignedAt: null },
       streak: input.streak ? { current: input.streak, best: input.streak, lastCareDateKey: keyOf(new Date(now - 86_400_000)), gifted: 3 } : { current: 1, best: 5, lastCareDateKey: dateKey },
       season: input.season,
+      island: input.coins === undefined ? undefined : { coins: input.coins, owned: [], placed: {} },
       lastUpdatedAt: then,
       lastPlayedAt: then,
     }))

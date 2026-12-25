@@ -9,6 +9,7 @@ export type Celebration =
   | { kind: 'level', level: number, unlockNames: string[], coins: number }
   | { kind: 'streak', days: number, gift?: PetGift, isStored?: boolean }
   | { kind: 'season', stamps: number, gift: PetSeasonGift }
+  | { kind: 'friend', count: number, total: number }
 
 const props = defineProps<{
   celebration: Celebration
@@ -40,6 +41,19 @@ const copy = computed(() => {
     }
   }
 
+  if (props.celebration.kind === 'friend') {
+    const { friends } = messages.value
+    const { count, total } = props.celebration
+    const tally = friends.count.replace('{count}', String(count)).replace('{total}', String(total))
+
+    return {
+      title: friends.metTitle.replace('{name}', props.name),
+      body: count === total ? friends.metAll : friends.metBody,
+      highlight: tally,
+      unlocked: [tally],
+    }
+  }
+
   if (props.celebration.kind === 'season') {
     const { season } = messages.value
     const item = giftName(props.celebration.gift)
@@ -67,6 +81,7 @@ const copy = computed(() => {
 const medal = computed(() => {
   const { celebration } = props
   if (celebration.kind === 'streak' && celebration.gift?.kind === 'decor') return `/ui/decor/${celebration.gift.decor}.webp`
+  if (celebration.kind === 'friend') return `/pets/${props.species}.webp`
   if (celebration.kind !== 'season') return `/ui/${celebration.kind === 'level' ? 'grow' : 'flame'}.webp`
   if (celebration.gift.kind === 'outfit') return `/pets/dressed/${props.species}-${celebration.gift.outfit}.webp`
 
