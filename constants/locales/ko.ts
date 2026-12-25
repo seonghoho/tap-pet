@@ -511,6 +511,15 @@ export const ko = {
     giftBody: '코인 {coins}개로 우리 섬을 꾸며 보세요.',
     giftOpen: '선물 열기',
   },
+  // The gift for coming back the next day.
+  promise: {
+    title: '내일 오면 {item}를 줄게요!',
+    body: '하룻밤 자고 또 놀러 와 주세요.',
+    ok: '내일 만나요',
+    readyTitle: '약속한 선물이 도착했어요!',
+    readyBody: '밤새 {item}를 준비했어요.',
+    coins: '코인 {coins}개',
+  },
   // Shown by chat apps next to a link, before the game is opened.
   linkPreview: {
     invite: { title: '우리 집 {species}, 너희 집에도?', description: '같은 친구를 데려와도 되고, 다른 친구를 골라도 돼요. 가입 없이 바로 시작해요.' },

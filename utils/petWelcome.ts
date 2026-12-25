@@ -1,4 +1,5 @@
 import type { PetState, PetWelcome } from '~/types/pet'
+import { createPromise } from '~/utils/petPromise'
 
 // The first minute with a new friend: pet it, care for it, open the housewarming gift.
 // Only new friends carry it, and it is gone once the gift is opened.
@@ -26,10 +27,10 @@ export function normalizeWelcome(value: unknown): Pick<PetState, 'welcome'> {
   return { welcome: { patted: patted === true, cared: cared === true } }
 }
 
-// Null when there is no gift waiting.
-export function openWelcomeGift(state: PetState): PetState | null {
+// Null when there is no gift waiting. Opening it promises another one for tomorrow.
+export function openWelcomeGift(state: PetState, now = Date.now()): PetState | null {
   if (getWelcomeStep(state.welcome) !== 'gift') return null
   const { welcome: _opened, ...rest } = state
 
-  return { ...rest, island: { ...state.island, coins: state.island.coins + WELCOME_COINS } }
+  return { ...rest, promise: createPromise(now), island: { ...state.island, coins: state.island.coins + WELCOME_COINS } }
 }

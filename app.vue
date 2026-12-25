@@ -503,6 +503,15 @@ function openGift(): void {
   tryDecor.value = 'garden-picnic'
 }
 
+// Already standing on the island; the shop steps back to show it.
+function openPromise(): void {
+  if (!pet.receivePromisedGift()) return
+  trackEvent('tomorrow_gift_opened', { streak: pet.streakInfo.value?.current ?? 0 })
+  openIslandShop()
+  playSound('cheer')
+  world.value?.cheer()
+}
+
 function openIslandShop(): void {
   dressing.value = 'island'
   if (sheet.value !== 'closet') openSheet('closet')
@@ -753,6 +762,13 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
 
         <div v-if="!sheet && !isHudHidden" ref="notices" class="notices">
           <WelcomeGift v-if="pet.welcomeStep.value === 'gift'" @open="openGift" />
+          <PromiseNotice
+            v-else-if="pet.promisedGift.value && (pet.promisedGift.value.isReady || !pet.promisedGift.value.told)"
+            :gift="pet.promisedGift.value.gift"
+            :is-ready="pet.promisedGift.value.isReady"
+            @open="openPromise"
+            @dismiss="pet.hearPromise()"
+          />
           <section v-else-if="pet.returnReport.value" class="notice return-report" aria-live="polite">
             <p>{{ messages.returnReport.elapsed[pet.returnReport.value.bucket] }}</p>
             <strong>{{ messages.returnReport.status[pet.returnReport.value.status].replace('{name}', currentPet.name) }}</strong>
@@ -792,6 +808,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
               v-if="sheet === 'goal' && pet.dailyGoal.value"
               :goal="pet.dailyGoal.value"
               :feedback="pet.dailyGoalRewardFeedback.value"
+              :promise="pet.promisedGift.value"
               :streak="pet.streakInfo.value"
               :event="pet.activeSeason.value"
               :season="currentPet.season"

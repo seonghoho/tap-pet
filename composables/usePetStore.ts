@@ -58,6 +58,7 @@ import {
 import { createPetReturnReport } from '~/utils/petReturnReport'
 import { getActiveStreak, hasCaredToday, recordStreakCare } from '~/utils/petStreak'
 import { getPetStatus } from '~/utils/petStatus'
+import { getPromisedGift, isPromiseReady, openPromisedGift } from '~/utils/petPromise'
 import { getWelcomeStep, openWelcomeGift } from '~/utils/petWelcome'
 import { clampStat, isDisguiseTitleId, isPetOutfitId, isPetSpecies, isThemeId } from '~/utils/petValidation'
 
@@ -157,6 +158,11 @@ export function usePetStore(options: PetStoreOptions = {}) {
       growth: petState.value.growth,
       action: recommendation.action,
     })
+  })
+  const promisedGift = computed(() => {
+    const state = petState.value
+
+    return state?.promise ? { gift: getPromisedGift(state), isReady: isPromiseReady(state.promise, now.value), told: state.promise.told } : null
   })
   const welcomeStep = computed(() => getWelcomeStep(petState.value?.welcome))
   const streakInfo = computed(() => {
@@ -528,6 +534,17 @@ export function usePetStore(options: PetStoreOptions = {}) {
     return Boolean(opened)
   }
 
+  function receivePromisedGift(): boolean {
+    const opened = petState.value && openPromisedGift(petState.value)
+    if (opened) commitState(opened)
+
+    return Boolean(opened)
+  }
+
+  function hearPromise(): void {
+    if (petState.value?.promise) commitState({ ...petState.value, promise: { ...petState.value.promise, told: true } })
+  }
+
   function toggleIslandDecor(id: DecorId): void {
     if (petState.value) commitState({ ...petState.value, island: toggleDecor(petState.value.island, id) })
   }
@@ -679,6 +696,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
     dailyGoal,
     streakInfo,
     welcomeStep,
+    promisedGift,
     recommendedCareAction,
     recommendedCareRewardPreview,
     levelProgress,
@@ -713,6 +731,8 @@ export function usePetStore(options: PetStoreOptions = {}) {
     toggleIslandDecor,
     receiveVisitGift,
     receiveWelcomeGift,
+    receivePromisedGift,
+    hearPromise,
     exportPetBackup,
     importPetBackup,
     resetPet,

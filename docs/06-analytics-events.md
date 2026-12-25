@@ -31,7 +31,7 @@
 2. `pet_created`
 3. 첫 `care_performed`, 이어서 `welcome_step(done=gift)`와 첫 `decor_bought`
 4. `pin_tip_dismissed` (탭 고정 안내를 읽음)
-5. 다음 날 `return_visit` 또는 `care_performed`
+5. 다음 날 `return_visit` 또는 `care_performed`, 약속한 선물 `tomorrow_gift_opened`
 6. `streak_extended` (days ≥ 3)
 
 ## 이벤트 목록
@@ -48,6 +48,7 @@
 | `island_shared` | `result` (`shared`/`copied`), `source` (`closet`/`visit`) | 섬 구경 링크를 보냄 |
 | `island_visited` | `has_pet`, `gift` | 섬 구경 링크로 들어옴. `gift`는 하루 한 번 코인을 받았는지 |
 | `welcome_step` | `done` (`pat`/`care`/`gift`) | 새 친구와의 첫 1분에서 한 단계를 마침. 돌봄을 먼저 하면 `pat`은 없음 |
+| `tomorrow_gift_opened` | `streak` | 첫날 약속한 선물을 다음 날 이후에 엶 |
 | `season_stamp` | `event`, `stamps` | 시즌 이벤트 중 그날 첫 돌봄으로 도장을 받음 (3개: 장식, 5개: 옷) |
 | `streak_extended` | `days` | 연속 돌봄 일수가 2일 이상으로 늘어남 |
 | `return_visit` | `bucket`, `status` | 30분 이상 비운 뒤 복귀해 복귀 리포트가 뜸 |

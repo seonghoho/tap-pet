@@ -252,9 +252,14 @@ export type PetState = {
   season: PetSeason
   // Only while the first minute with a new friend is not finished (utils/petWelcome.ts).
   welcome?: PetWelcome
+  // A gift for coming back tomorrow (utils/petPromise.ts).
+  promise?: PetPromise
   lastUpdatedAt: number
   lastPlayedAt: number
 }
+
+// The local date it was made on, and whether its person has been told.
+export type PetPromise = { madeOn: string, told: boolean }
 
 export type PetWelcome = { patted: boolean, cared: boolean }
 

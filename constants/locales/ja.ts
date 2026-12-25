@@ -511,6 +511,15 @@ export const ja = {
     giftBody: 'コイン{coins}枚で島を飾りましょう。',
     giftOpen: 'プレゼントを開ける',
   },
+  // The gift for coming back the next day.
+  promise: {
+    title: '明日来てくれたら{item}をあげるね！',
+    body: 'ひと晩寝たら、また遊びに来てね。',
+    ok: 'また明日',
+    readyTitle: '約束のプレゼントが届きました！',
+    readyBody: 'ひと晩かけて{item}を用意したよ。',
+    coins: 'コイン{coins}枚',
+  },
   // Shown by chat apps next to a link, before the game is opened.
   linkPreview: {
     invite: { title: 'うちの{species}、あなたのタブにも？', description: '同じ友だちでも、ほかの友だちでも。登録なしですぐ始められます。' },

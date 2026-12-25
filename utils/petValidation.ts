@@ -31,6 +31,7 @@ import { createIsland, normalizeIsland } from '~/utils/petIsland'
 import { createPetPersonalityState, normalizePetPersonalityState } from '~/utils/petPersonality'
 import { createPetSeason, normalizePetSeason } from '~/utils/petSeason'
 import { normalizePetStreak } from '~/utils/petStreak'
+import { normalizePromise } from '~/utils/petPromise'
 import { normalizeWelcome } from '~/utils/petWelcome'
 
 const PET_SPECIES = ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'hamster'] as const
@@ -163,6 +164,7 @@ function parseStoredPetStateV2(value: Record<string, unknown>, now: number): Pet
     island: normalizeIsland(value.island, growth.level),
     season: normalizePetSeason(value.season),
     ...normalizeWelcome(value.welcome),
+    ...normalizePromise(value.promise),
     lastUpdatedAt,
     lastPlayedAt: normalizeTimestamp(value.lastPlayedAt, now),
   }

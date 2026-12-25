@@ -2,11 +2,13 @@
 import { computed } from 'vue'
 import type { PetDailyGoalId, PetDailyGoalRewardFeedback, PetDailyGoalState, PetSeason, PetSpecies } from '~/types/pet'
 import type { ActiveSeason } from '~/utils/petSeason'
+import type { PromisedGift } from '~/utils/petPromise'
 import { ALL_GOALS_BONUS, DAILY_GOALS, GOAL_SCORE, isGoalComplete } from '~/utils/petDailyGoal'
 
 const props = defineProps<{
   goal: PetDailyGoalState
   feedback: PetDailyGoalRewardFeedback | null
+  promise: { gift: PromisedGift, isReady: boolean } | null
   streak: { current: number, best: number, caredToday: boolean } | null
   event: ActiveSeason | null
   season: PetSeason
@@ -48,6 +50,13 @@ const streakTitle = computed(() => {
 
   return copy.days.replace('{days}', String(props.streak.current))
 })
+const promiseText = computed(() => {
+  const gift = props.promise?.gift
+  if (!gift) return ''
+  const copy = messages.value.promise
+
+  return copy.title.replace('{item}', 'decor' in gift ? messages.value.island.items[gift.decor] : copy.coins.replace('{coins}', String(gift.coins)))
+})
 // The week fills up one flame at a time.
 const week = computed(() => {
   const current = props.streak?.current ?? 0
@@ -75,6 +84,10 @@ const week = computed(() => {
     </ul>
     <p>{{ isAllClear ? messages.dailyGoal.tomorrow : bonus }}</p>
     <p v-if="feedbackText" class="card__done" role="status">{{ feedbackText }}</p>
+  </section>
+
+  <section v-if="promise && !promise.isReady" class="card">
+    <h3>{{ promiseText }}</h3>
   </section>
 
   <SeasonCard v-if="event" :event="event" :season="season" :species="species" />
