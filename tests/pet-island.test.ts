@@ -12,9 +12,9 @@ const rich = { coins: 1000, owned: [], placed: {} }
 describe('island decorating', () => {
   it('offers something for every place, with a picture', () => {
     for (const slot of DECOR_SLOTS) expect(DECOR.filter((decor) => decor.slot === slot).length).toBeGreaterThan(1)
-    for (const { id, slot, price, event } of DECOR) {
+    for (const { id, slot, price, event, streak } of DECOR) {
       expect(id.startsWith(`${slot}-`)).toBe(true)
-      expect(price > 0).toBe(!event)
+      expect(price > 0).toBe(!event && !streak)
       expect(existsSync(`public/ui/decor/${id}.webp`), id).toBe(true)
     }
   })
@@ -35,7 +35,8 @@ describe('island decorating', () => {
     expect(normalizeIsland({ ...rich, giftOn: 'tomorrow' }, 1)).not.toHaveProperty('giftOn')
   })
 
-  it('never sells the gifts of a season', () => {
+  it('never sells gifts', () => {
+    expect(buyDecor(rich, 'yard-swing')).toBeNull()
     expect(buyDecor(rich, 'yard-tree')).toBeNull()
   })
 

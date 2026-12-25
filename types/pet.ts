@@ -124,6 +124,8 @@ export type PetCareFeedback = {
   personalityBonus?: PetPersonalityBonus
   // Set when this care earned a season stamp.
   season?: { stamps: number, gift: PetSeasonGift | null }
+  // Set when this care brought a gift for caring day after day.
+  streakGift?: PetGift
 }
 
 export type PetReturnReportBucket = 'short' | 'medium' | 'long' | 'capped'
@@ -195,6 +197,8 @@ export type DecorId =
   | 'sky-moon'
   | 'yard-pumpkins'
   | 'yard-tree'
+  | 'yard-swing'
+  | 'sky-star'
 
 export type PetIsland = {
   coins: number
@@ -213,10 +217,11 @@ export type PetSeason = {
   outfits: readonly PetOutfitId[]
 }
 
-export type PetSeasonGift =
+export type PetGift =
   | { kind: 'decor', decor: DecorId }
-  | { kind: 'outfit', outfit: PetOutfitId }
   | { kind: 'coins', coins: number }
+
+export type PetSeasonGift = PetGift | { kind: 'outfit', outfit: PetOutfitId }
 
 export type PetLevelUnlockId =
   | 'room-frame'
@@ -267,6 +272,8 @@ export type PetStreak = {
   current: number
   best: number
   lastCareDateKey: string | null
+  // The highest milestone a gift was given for (utils/petStreakGift.ts).
+  gifted?: number
 }
 
 export type StoredPetState = PetState & {

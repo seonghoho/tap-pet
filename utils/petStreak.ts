@@ -14,11 +14,13 @@ export function normalizePetStreak(value: unknown): PetStreak {
 
   const record = value as Record<string, unknown>
   const current = normalizeCount(record.current)
+  const gifted = normalizeCount(record.gifted)
 
   return {
     current,
     best: Math.max(current, normalizeCount(record.best)),
     lastCareDateKey: typeof record.lastCareDateKey === 'string' ? record.lastCareDateKey : null,
+    ...(gifted ? { gifted } : {}),
   }
 }
 
@@ -30,6 +32,7 @@ export function recordStreakCare(streak: PetStreak, now = Date.now()): PetStreak
   const current = streak.lastCareDateKey === getPreviousDateKey(now) ? streak.current + 1 : 1
 
   return {
+    ...streak,
     current,
     best: Math.max(streak.best, current),
     lastCareDateKey: today,

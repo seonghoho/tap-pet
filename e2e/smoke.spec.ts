@@ -456,3 +456,19 @@ test('friends from before are not greeted like new ones', async ({ page }) => {
   await expect(page.locator('.bubble')).not.toContainText('제 이름은')
   await expect(page.locator('.touch-here, .care--first, .gift-notice')).toHaveCount(0)
 })
+
+test('the seventh day of care brings the swing', async ({ page }) => {
+  await seedPet(page, { streak: 6 })
+  await page.goto('/')
+  await page.getByRole('button', { name: '오늘 목표' }).click()
+  await expect(page.locator('.streak-gift')).toContainText('하루만 더 돌보면 선물: 그네')
+  await page.locator('.sheet__close').click()
+
+  await page.locator('.care--feed').click()
+  const card = page.getByRole('dialog', { name: '7일 연속 함께했어요!' })
+  await expect(card).toContainText('선물: 그네')
+  await card.getByRole('button', { name: '좋아요' }).click()
+  const { island, streak } = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:state')!))
+  expect(island.placed.yard).toBe('yard-swing')
+  expect(streak).toMatchObject({ current: 7, gifted: 7 })
+})

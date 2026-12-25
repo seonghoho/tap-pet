@@ -1,6 +1,6 @@
 import { isAnalyticsOptedOut } from '~/composables/useAnalyticsConsent'
 import type { ShopProductId } from '~/constants/shop'
-import type { PetAction, PetOutfitId, PetReturnReportBucket, PetSpecies, PetStatus, SeasonEventId, TitleMode } from '~/types/pet'
+import type { DecorId, PetAction, PetOutfitId, PetReturnReportBucket, PetSpecies, PetStatus, SeasonEventId, TitleMode } from '~/types/pet'
 
 // Every product event in one typed map, so dashboards and code agree on names.
 // See docs/06-analytics-events.md for what each one is for.
@@ -21,6 +21,7 @@ export type AnalyticsEvents = {
   welcome_step: { done: 'pat' | 'care' | 'gift' }
   tomorrow_gift_opened: { streak: number }
   season_stamp: { event: SeasonEventId | 'none', stamps: number }
+  streak_gift: { days: number, gift: DecorId | 'coins' }
   streak_extended: { days: number }
   return_visit: { bucket: PetReturnReportBucket, status: PetStatus }
   title_mode_changed: { mode: TitleMode }

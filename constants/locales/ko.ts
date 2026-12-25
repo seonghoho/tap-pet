@@ -345,6 +345,11 @@ export const ko = {
     keepGoing: '오늘도 돌봐주면 {next}일째예요',
     start: '오늘 돌봐주면 연속 돌봄이 시작돼요',
     best: '최고 {best}일',
+    giftIn: '{days}일 더 돌보면 선물: {item}',
+    giftNext: '하루만 더 돌보면 선물: {item}',
+    stored: '꾸미기에 넣어 뒀어요. 언제든 꺼내 놓을 수 있어요.',
+    locked: '{days}일 연속으로 돌보면 받는 선물이에요.',
+    price: '{days}일 연속',
   },
   dailyGoal: {
     heading: '오늘의 목표',
@@ -404,6 +409,8 @@ export const ko = {
       'sky-moon': '보름달 토끼',
       'yard-pumpkins': '호박 등불',
       'yard-tree': '크리스마스 트리',
+      'yard-swing': '그네',
+      'sky-star': '웃는 별',
     },
   },
   actions: {

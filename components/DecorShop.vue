@@ -58,6 +58,7 @@ function choose(id: DecorId, isOwned: boolean): void {
   <div v-else class="offer" role="status">
     <strong>{{ offer.name }}</strong>
     <span v-if="offer.event">{{ messages.season.locked.replace('{count}', String(DECOR_STAMP)) }}</span>
+    <span v-else-if="offer.streak">{{ messages.streak.locked.replace('{days}', String(offer.streak)) }}</span>
     <button v-else-if="offer.missing === 0" class="button button--main button--small offer__buy" type="button" @click="emit('buy', offer.id)">
       <img src="/ui/coin.webp" alt="">{{ copy.buy.replace('{price}', String(offer.price)) }}
     </button>
@@ -79,6 +80,7 @@ function choose(id: DecorId, isOwned: boolean): void {
         <span>{{ copy.items[item.id] }}</span>
         <small v-if="item.isOwned">{{ item.isOut ? copy.out : copy.stored }}</small>
         <small v-else-if="item.event">{{ messages.season.price.replace('{count}', String(DECOR_STAMP)) }}</small>
+        <small v-else-if="item.streak">{{ messages.streak.price.replace('{days}', String(item.streak)) }}</small>
         <small v-else class="price"><img src="/ui/coin.webp" alt="">{{ item.price }}</small>
       </button>
     </div>

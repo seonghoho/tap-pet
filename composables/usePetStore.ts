@@ -57,6 +57,7 @@ import {
 } from '~/utils/petPersonality'
 import { createPetReturnReport } from '~/utils/petReturnReport'
 import { getActiveStreak, hasCaredToday, recordStreakCare } from '~/utils/petStreak'
+import { describeStreakGift, getDaysToGift, getNextStreakGift, giveStreakGift } from '~/utils/petStreakGift'
 import { getPetStatus } from '~/utils/petStatus'
 import { getPromisedGift, isPromiseReady, openPromisedGift } from '~/utils/petPromise'
 import { getWelcomeStep, openWelcomeGift } from '~/utils/petWelcome'
@@ -170,10 +171,14 @@ export function usePetStore(options: PetStoreOptions = {}) {
 
     const streak = petState.value.streak
 
+    const next = getNextStreakGift(streak)
+    const current = getActiveStreak(streak, now.value)
+
     return {
-      current: getActiveStreak(streak, now.value),
+      current,
       best: streak.best,
       caredToday: hasCaredToday(streak, now.value),
+      next: next && { gift: describeStreakGift(next, petState.value.island.owned), daysLeft: getDaysToGift(next, current) },
     }
   })
   const levelProgress = computed(() =>
@@ -339,8 +344,10 @@ export function usePetStore(options: PetStoreOptions = {}) {
         lastPlayedAt: action === 'play' ? resolvedAt : previousState.lastPlayedAt,
         ...(previousState.welcome ? { welcome: { ...previousState.welcome, cared: true } } : {}),
       }
-      const stamped = stampSeason(caredState, resolvedAt)
-      commitState(stamped?.state ?? caredState)
+      const isNewDay = caredState.streak.lastCareDateKey !== previousState.streak.lastCareDateKey
+      const gifted = isNewDay ? giveStreakGift(caredState) : null
+      const stamped = stampSeason(gifted?.state ?? caredState, resolvedAt)
+      commitState(stamped?.state ?? gifted?.state ?? caredState)
       if (latestActionRunId.value === actionRunId) {
         const revealFeedback = personalityReveal ?? pendingPersonalityReveal.value ?? undefined
         lastCareFeedback.value = {
@@ -355,6 +362,7 @@ export function usePetStore(options: PetStoreOptions = {}) {
           levelUnlocks: getLevelUnlocksForTransition(previousState.growth.level, result.growth.level),
           personalityReveal: revealFeedback,
           personalityBonus: personalityBonus ?? undefined,
+          streakGift: gifted?.gift,
           season: stamped ? { stamps: stamped.stamps, gift: stamped.gift } : undefined,
         }
         pendingPersonalityReveal.value = null
