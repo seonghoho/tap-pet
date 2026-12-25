@@ -183,7 +183,7 @@ const stageStatus = computed<PetStatus>(() => (currentPet.value && !visit.value 
 const stageSpecies = computed<PetSpecies>(() => visit.value?.species ?? currentPet.value?.species ?? browsing.value)
 const stageOutfit = computed(() => (visit.value ? visit.value.outfit : currentPet.value ? shownOutfit.value : null))
 const shownOutfit = computed(() => (tryOn.value === undefined ? ownedOutfit.value : tryOn.value))
-const unlockIds = computed(() => getAvailableLevelUnlocks(visit.value?.level ?? (currentPet.value ? getIslandLevel(currentPet.value as PetState) : 1)).map((unlock) => unlock.id))
+const unlockIds = computed(() => getAvailableLevelUnlocks(visit.value?.topLevel ?? (currentPet.value ? getIslandLevel(currentPet.value as PetState) : 1)).map((unlock) => unlock.id))
 const isWide = computed(() => viewport.value.width >= 860)
 const canClaim = computed(() => pet.dailyGoal.value?.goals.some((goal) => isGoalComplete(goal) && goal.claimedAt === null) ?? false)
 const shownDecor = computed(() => {
@@ -193,14 +193,23 @@ const shownDecor = computed(() => {
 
   return trying ? { ...placed, [trying.slot]: trying.id } : placed
 })
+// Clothes from the shop go back when they are no longer paid for.
+const ownMates = computed(() => (currentPet.value?.friends ?? []).map(({ species, outfit }) => ({ species, outfit: outfit && isMine(outfit) ? outfit : null })))
 // What a link to this island would show.
 const ownIsland = computed<IslandView | null>(() => {
   const own = currentPet.value
 
-  return own && { species: own.species, name: own.name, level: own.growth.level, outfit: ownedOutfit.value, placed: own.island.placed }
+  return own && {
+    species: own.species,
+    name: own.name,
+    level: own.growth.level,
+    outfit: ownedOutfit.value,
+    placed: own.island.placed,
+    mates: ownMates.value,
+    topLevel: getIslandLevel(own as PetState),
+  }
 })
-// A visited island shows its own friend only.
-const restingMates = computed(() => (visit.value ? [] : (currentPet.value?.friends ?? []).map(({ species, outfit }) => ({ species, outfit: outfit && isMine(outfit) ? outfit : null }))))
+const restingMates = computed(() => visit.value?.mates ?? ownMates.value)
 const isDecorating = computed(() => sheet.value === 'closet' && dressing.value === 'island')
 const canvasLabel = computed(() =>
   visit.value

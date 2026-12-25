@@ -548,6 +548,7 @@ export const ko = {
   },
   visit: {
     title: '{name}의 섬',
+    household: '친구 {count}명이 함께 살아요.',
     hello: '놀러 와 줘서 고마워요!',
     gift: '방문 선물로 코인 {coins}개를 받았어요.',
     home: '우리 섬으로 가기',

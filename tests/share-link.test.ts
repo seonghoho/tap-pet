@@ -51,7 +51,7 @@ describe('share link', () => {
   })
 
   it('carries a whole island, with the name kept from servers', () => {
-    const island = { species: 'dog', name: '몽이 & 콩이', level: 12, outfit: 'santa-hat', placed: { yard: 'yard-tree', season: 'season-snow' } } as const
+    const island = { species: 'dog', name: '몽이 & 콩이', level: 12, outfit: 'santa-hat', placed: { yard: 'yard-tree', season: 'season-snow' }, mates: [{ species: 'cat', outfit: null }, { species: 'rabbit', outfit: 'flower-crown' }], topLevel: 14 } as const
     const url = new URL(buildIslandUrl('https://tap-pet.seonghoho.com', island))
 
     expect(decodeURIComponent(url.search)).not.toContain('몽이')
@@ -66,13 +66,23 @@ describe('share link', () => {
 
     for (const bad of ['', '0', '-1.', 'x.gat', '1e3', '1000']) expect(read(bad), bad).toBeNull()
     expect(read('5', 'dragon')).toBeNull()
-    expect(read('5.crown.yard-castle.yard-tent.<b>')).toEqual({ species: 'cat', name: '', level: 5, outfit: null, placed: { yard: 'yard-tent' } })
+    expect(read('5.crown.yard-castle.yard-tent.<b>')).toEqual({ species: 'cat', name: '', level: 5, outfit: null, placed: { yard: 'yard-tent' }, mates: [], topLevel: 5 })
+  })
+
+  it('lets only friends who can live there onto a visited island', () => {
+    const read = (household: string) => readIsland(`?${new URLSearchParams({ ref: 'share', pet: 'cat', island: '5', with: household })}`)!
+
+    expect(read('9.dog-crown.cat.dragon.dog.penguin-santa-hat')).toMatchObject({ topLevel: 9, mates: [{ species: 'dog', outfit: null }, { species: 'penguin', outfit: 'santa-hat' }] })
+    // The best of the house is never below the friend who is out, nor made up.
+    expect(read('2.dog').topLevel).toBe(5)
+    expect(read('9999.dog').topLevel).toBe(5)
+    expect(read('50')).toMatchObject({ topLevel: 5, mates: [] })
   })
 
   it('gives every kind of link an address with its own preview picture', () => {
     const origin = 'https://tap-pet.seonghoho.com'
     expect(new URL(buildChallengeUrl(origin, 'cat', { game: 'snack', seed: 42, score: 300, name: 'x' })).pathname).toBe('/dare/cat')
-    expect(new URL(buildIslandUrl(origin, { species: 'dog', name: 'x', level: 1, outfit: null, placed: {} })).pathname).toBe('/island/dog')
+    expect(new URL(buildIslandUrl(origin, { species: 'dog', name: 'x', level: 1, outfit: null, placed: {}, mates: [], topLevel: 1 })).pathname).toBe('/island/dog')
     // Previews are made at build time, from lists the config has to repeat.
     const config = readFileSync('nuxt.config.ts', 'utf8')
     for (const kind of LINK_KINDS) {
