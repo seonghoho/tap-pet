@@ -26,7 +26,7 @@ export type AnalyticsEvents = {
   album_opened: { memories: number }
   friend_called: { species: PetSpecies, friends: number }
   decor_bought: { item: string, coins_left: number }
-  welcome_step: { done: 'pat' | 'care' | 'gift' }
+  welcome_step: { done: 'pat' | 'care' | 'gift' | 'game' }
   tomorrow_gift_opened: { streak: number }
   season_stamp: { season: SeasonEventId | 'none', stamps: number }
   streak_gift: { days: number, gift: DecorId | 'coins' }

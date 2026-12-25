@@ -525,6 +525,13 @@ test('the first minute leads from hello to the first thing on the island', async
   await expect(page.locator('.gift-notice')).toContainText('내일 오면 바람개비를 줄게요!')
   await page.getByRole('button', { name: '내일 만나요' }).click()
   await expect(page.locator('.gift-notice')).toHaveCount(0)
+
+  // Then it asks to play, and a first round is all there is to choose from.
+  await expect(page.locator('.bubble')).toContainText('이제 같이 놀래요?')
+  await page.locator('.rail__item--first').click()
+  await expect(page.locator('.snack__game')).toHaveCount(3)
+  await page.getByRole('button', { name: '게임 그만하기' }).click()
+  await expect(page.locator('.rail__item--first')).toHaveCount(0)
   await page.clock.setFixedTime(Date.now() + 26 * 3_600_000)
   await page.reload()
   await expect(page.locator('.gift-notice')).toContainText('약속한 선물이 도착했어요!')

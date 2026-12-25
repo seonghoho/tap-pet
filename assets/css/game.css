@@ -699,6 +699,10 @@ textarea:focus {
   width: 20px;
 }
 
+.rail__item--first {
+  animation: glow 1s infinite alternate ease-in-out;
+}
+
 .rail__item--alert img {
   animation: wiggle 1.4s infinite;
 }
@@ -2734,4 +2738,10 @@ textarea:focus {
   font-weight: 400;
   min-width: 0;
   text-align: center;
+}
+
+/* Japanese has no spaces to break at: whole phrases where the browser knows them. */
+html:lang(ja) * {
+  word-break: normal;
+  word-break: auto-phrase;
 }
