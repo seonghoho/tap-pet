@@ -193,6 +193,8 @@ const ownIsland = computed<IslandView | null>(() => {
 
   return own && { species: own.species, name: own.name, level: own.growth.level, outfit: ownedOutfit.value, placed: own.island.placed }
 })
+// A visited island shows its own friend only.
+const restingMates = computed(() => (visit.value ? [] : (currentPet.value?.friends ?? []).map(({ species, outfit }) => ({ species, outfit: outfit && isMine(outfit) ? outfit : null }))))
 const isDecorating = computed(() => sheet.value === 'closet' && dressing.value === 'island')
 const canvasLabel = computed(() =>
   visit.value
@@ -720,11 +722,13 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         :name="visit ? visit.name : currentPet?.name"
         :unlocks="unlockIds"
         :decor="shownDecor"
+        :mates="restingMates"
         :overview="isDecorating || Boolean(visit)"
         :night="Boolean(currentPet || visit) && resolvedThemeId === 'dark'"
         :insets="insets"
         :label="canvasLabel"
         @pet="handleStroke"
+        @mate="playSound('pet')"
         @live="isWorldLive = isSettled = true"
         @unsupported="pet.skipGameGoal(); isSettled = true"
       >
