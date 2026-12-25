@@ -553,3 +553,14 @@ test('the tab icon shows the friend, and keeps changing without a network', asyn
   await page.clock.fastForward('12:00:00')
   await expect.poll(async () => { const now = await icon(); return now !== before && now.includes('href="data:image/') }).toBe(true)
 })
+
+test('the speed check runs without touching the friend who lives here', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/')
+  await expect(page.locator('.world--live')).toBeVisible({ timeout: 20_000 })
+  await page.goto('/?check=speed')
+  const before = await page.evaluate(() => localStorage.getItem('tab-pet:state'))
+  await expect(page.getByRole('status')).toContainText('초 남음', { timeout: 30_000 })
+  await expect(page.getByRole('listitem').first()).toContainText('초당', { timeout: 30_000 })
+  expect(await page.evaluate(() => localStorage.getItem('tab-pet:state'))).toBe(before)
+})

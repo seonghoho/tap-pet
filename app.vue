@@ -12,6 +12,7 @@ import { countFriends, getFriendPrice, getIslandLevel } from '~/utils/petFriends
 import { pickVoiceLine } from '~/utils/petVoice'
 import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
+import { isSpeedCheck } from '~/utils/speedCheck'
 import { FRIEND_PRICES } from '~/constants/island'
 import { SEASON_STAMPS } from '~/constants/seasons'
 import type { GameId } from '~/game/round'
@@ -90,7 +91,12 @@ const BOOK_SEEN_KEY = 'tab-pet:friends-seen'
 const SEASON_SEEN_KEY = 'tab-pet:season-seen'
 let colorSchemeQuery: MediaQueryList | null = null
 
+// Set by /?check=speed, which leaves the friend living here alone.
+const isSpeedChecking = ref(false)
+
 onMounted(() => {
+  isSpeedChecking.value = isSpeedCheck(window.location.search)
+  if (isSpeedChecking.value) return
   // The special address was for the chat app's preview; from here on the game lives at /.
   if (linkPath) window.history.replaceState(window.history.state, '', `/${window.location.search}${window.location.hash}`)
   restoreLocale()
@@ -711,7 +717,8 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
 
 <template>
   <div class="game" :data-theme="currentPet || visit ? resolvedThemeId : 'light'" :data-sheet="sheet ?? undefined">
-    <template v-if="pet.isReady.value">
+    <LazySpeedCheck v-if="isSpeedChecking" />
+    <template v-else-if="pet.isReady.value">
       <GameCanvas
         ref="world"
         :mode="currentPet || visit ? 'home' : 'adopt'"

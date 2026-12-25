@@ -44,6 +44,10 @@ const ROUND_Z = 1.35
 // Set while a card is being filmed, so the island gives its share of the graphics card.
 export const stageRest = { on: false }
 
+// What the speed check wants to know about a device.
+export type StageReport = { renderer: string, quality: Quality, ratio: number, calls: number, triangles: number, mates: number }
+export type Trial = { adapts: boolean, onFrame: (elapsed: number) => void }
+
 // What a machine that cannot keep up gives away, one step at a time.
 const LIGHTER = [
   { ratio: 1, rareShadows: false, pause: 0, mates: 3 },
@@ -154,6 +158,7 @@ export class GameStage {
   private pause = 0
   private thinned = false
   private touchedAt = 0
+  private trial: Trial | null = null
   private entrance = 1
   private orbit = 0
   private orbitTarget = 0
@@ -220,11 +225,12 @@ export class GameStage {
         return
       }
       const elapsed = (now - this.last) / 1000
-      const rests = this.isResting()
+      const rests = !this.trial && this.isResting()
       if (elapsed < Math.max(this.pause, rests ? REST_PAUSE : 0)) return
       this.last = now
       // Chosen slowness says nothing about what the machine can do.
-      if (!rests) this.watchSpeed(elapsed)
+      if (!rests && this.trial?.adapts !== false) this.watchSpeed(elapsed)
+      this.trial?.onFrame(elapsed)
       // The first frame's timestamp can predate start(); time must never run backwards.
       this.playRound(Math.min(Math.max(elapsed, 0), 0.25))
       this.tick(Math.min(Math.max(elapsed, 0), 0.05))
@@ -373,9 +379,32 @@ export class GameStage {
     this.world?.setDecor(placed)
   }
 
-  setMates(mates: readonly Mate[]): void {
+  async setMates(mates: readonly Mate[]): Promise<void> {
     this.matesOut = mates
-    if (this.frame) void this.mates.invite(mates, breather())
+    if (this.frame) await this.mates.invite(mates, breather())
+  }
+
+  // For the speed check: every frame at full pace, with or without the usual lightening.
+  setTrial(trial: Trial | null): void {
+    this.trial = trial
+  }
+
+  report(): StageReport {
+    const gl = this.renderer.getContext()
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    // A frame that redraws its shadows, as the heaviest ones do.
+    this.renderer.shadowMap.needsUpdate = true
+    this.renderer.render(this.scene, this.camera)
+    const { calls, triangles } = this.renderer.info.render
+
+    return {
+      renderer: String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)),
+      quality: this.quality,
+      ratio: Math.round(this.renderer.getPixelRatio() * 100) / 100,
+      calls,
+      triangles,
+      mates: this.mates.count,
+    }
   }
 
   // Steps back to show the whole island, for decorating it.
