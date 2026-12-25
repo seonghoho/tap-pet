@@ -12,6 +12,8 @@ import { countFriends, getFriendPrice, getIslandLevel } from '~/utils/petFriends
 import { pickVoiceLine } from '~/utils/petVoice'
 import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
+import type { PhotoView } from '~/components/PhotoMode.vue'
+import { type Frame, getViewfinder } from '~/utils/islandPhoto'
 import { STREAK_MILESTONES } from '~/utils/petMemory'
 import { isSpeedCheck } from '~/utils/speedCheck'
 import { FRIEND_PRICES } from '~/constants/island'
@@ -52,12 +54,14 @@ const dressing = ref<'island' | 'outfit'>('island')
 // The grow sheet: the friend who is out, or everyone.
 const growing = ref<'grow' | 'friends' | 'album'>('grow')
 const tryDecor = ref<DecorId | null>(null)
-const world = ref<RoundWorld & { stroke: () => void, celebrateCare: () => void } | null>(null)
+const world = ref<RoundWorld & { stroke: () => void, celebrateCare: () => void, takePhoto: (frame: Frame) => HTMLCanvasElement | null } | null>(null)
 const isWorldLive = ref(false)
 // The 3D scene is up, or known never to come: time for whatever can wait.
 const isSettled = ref(false)
 const isPlaying = ref(false)
 const isRoundRunning = ref(false)
+// The camera is out: near the friends, or the whole island.
+const photoView = ref<PhotoView | null>(null)
 // A friend's dare from the link; it opens the game as soon as there is a pet and a world.
 const challenge = ref<Challenge | null>(null)
 // A friend's island, opened from a link they sent.
@@ -228,6 +232,7 @@ const canvasLabel = computed(() =>
     ? messages.value.game.canvasLabel.replace('{name}', currentPet.value.name).replace('{status}', messages.value.status.labels[effectiveStatus.value])
     : messages.value.species[browsing.value].label,
 )
+const viewfinder = computed(() => getViewfinder(viewport.value))
 // The part of the screen the interface covers; the camera frames the pet in what is left.
 const insets = computed(() => {
   const { height } = viewport.value
@@ -237,6 +242,11 @@ const insets = computed(() => {
     return isWide.value
       ? { top: 140, right: 480, bottom: 60, left: 40 }
       : { top: 104, right: 0, bottom: Math.min(452, height * 0.55), left: 0 }
+  }
+  if (photoView.value) {
+    const { x, y, width, height: tall } = viewfinder.value
+
+    return { top: y, right: viewport.value.width - x - width, bottom: height - y - tall, left: x }
   }
   if (isRoundRunning.value) return { top: 70, right: 0, bottom: 10, left: 0 }
   if (celebration.value || isPlaying.value) {
@@ -284,7 +294,7 @@ const menu = computed(() => [
   { id: 'closet' as const, icon: 'closet', label: messages.value.game.closet, alert: false },
   { id: 'settings' as const, icon: 'settings', label: messages.value.game.settings, alert: false },
 ])
-const isHudHidden = computed(() => Boolean(celebration.value) || isPlaying.value)
+const isHudHidden = computed(() => Boolean(celebration.value) || isPlaying.value || Boolean(photoView.value))
 const activeMenu = computed(() => menu.value.find((item) => item.id === sheet.value) ?? null)
 
 useTabTitle({
@@ -643,6 +653,20 @@ function closeGame(): void {
   afterGame = null
 }
 
+function openCamera(): void {
+  playSound('tap')
+  sheet.value = null
+  tryOn.value = undefined
+  tryDecor.value = null
+  photoView.value = 'near'
+}
+
+function closeCamera(): void {
+  photoView.value = null
+  growing.value = 'album'
+  sheet.value = 'grow'
+}
+
 function settleRound(game: GameId, score: number): RoundOutcome {
   const result = recordRound(gameRecord.value, game, score)
   gameRecord.value = result.record
@@ -682,6 +706,7 @@ function handleWear(outfit: PetOutfitId | null): void {
 
 function handleReset(): void {
   openSheet(null)
+  void useIslandPhotos().removeAll()
   pet.resetPet()
 }
 
@@ -749,7 +774,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
         :unlocks="unlockIds"
         :decor="shownDecor"
         :mates="restingMates"
-        :overview="isDecorating || Boolean(visit)"
+        :overview="isDecorating || Boolean(visit) || photoView === 'island'"
         :night="Boolean(currentPet || visit) && resolvedThemeId === 'dark'"
         :insets="insets"
         :label="canvasLabel"
@@ -787,7 +812,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
       </main>
 
       <main v-else class="hud">
-        <header v-show="!isPlaying" class="plate">
+        <header v-show="!isPlaying && !photoView" class="plate">
           <button class="plate__face" type="button" :aria-label="messages.voice.petLabel.replace('{name}', currentPet.name)" @click="world?.stroke()">
             <img :src="petFace ?? facePath(currentPet.species, effectiveStatus, ownedOutfit)" alt="">
           </button>
@@ -889,7 +914,10 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
                 <button type="button" :aria-pressed="growing === 'album'" @click="growing = 'album'">{{ messages.album.title }}</button>
               </div>
               <MemoryAlbum
-                v-if="growing === 'album'"
+                v-if="growing === 'album' && ownIsland"
+                :island="ownIsland"
+                :can-photograph="isWorldLive"
+                @camera="openCamera"
                 :memories="(currentPet as PetState).memories ?? []"
                 :species="currentPet.species"
                 :level="currentPet.growth.level"
@@ -927,6 +955,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
                 <button type="button" :aria-pressed="dressing === 'outfit'" @click="dressing = 'outfit', tryDecor = null">{{ messages.island.tabOutfit }}</button>
               </div>
               <IslandShareButton v-if="dressing === 'island' && ownIsland" :island="ownIsland" :label="messages.visit.share" source="closet" />
+              <button v-if="dressing === 'island' && isWorldLive" class="button" type="button" @click="openCamera">{{ messages.photo.open }}</button>
               <DecorShop v-if="dressing === 'island'" :island="currentPet.island" :trying="tryDecor" :event="pet.activeSeason.value?.id ?? null" @try="tryDecor = $event" @buy="handleBuyDecor" @toggle="handleToggleDecor" />
               <ClosetSheet v-else :species="currentPet.species" :wearing="shownOutfit" :earned="currentPet.season.outfits" :offered="pet.activeSeason.value?.outfit ?? null" @wear="handleWear" />
             </template>
@@ -957,6 +986,17 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :settle="settleRound"
           @running="isRoundRunning = $event"
           @close="closeGame"
+        />
+
+        <PhotoMode
+          v-if="photoView && world && ownIsland"
+          :frame="viewfinder"
+          :view="photoView"
+          :island="ownIsland"
+          :take-photo="world.takePhoto"
+          @view="photoView = $event"
+          @cheer="world.cheer()"
+          @close="closeCamera"
         />
 
         <CelebrationCard
