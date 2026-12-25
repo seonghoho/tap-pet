@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { firstAndLast, isSpeedCheck, judgeSpeed, summarizeFrames } from '~/utils/speedCheck'
+import { PaceMeter, firstAndLast, isSpeedCheck, judgeSpeed, summarizeFrames } from '~/utils/speedCheck'
 
 describe('speed check', () => {
   it('opens only for its own address', () => {
@@ -19,6 +19,18 @@ describe('speed check', () => {
     const { first, last } = firstAndLast(frames, 1)
     expect(summarizeFrames(first).fps).toBe(50)
     expect(summarizeFrames(last).fps).toBe(25)
+  })
+
+  it('measures a visit once at the start and once when the device is warm', () => {
+    const meter = new PaceMeter()
+    const results: unknown[] = []
+    for (let since = 0; since < 400; since += 1 / 20) {
+      // Slow while the island settles, and one long gap from a hidden tab: neither counts.
+      const elapsed = since < 4 ? 0.2 : Math.abs(since - 8) < 0.01 ? 30 : since < 100 ? 1 / 50 : 1 / 25
+      const result = meter.add(elapsed, since)
+      if (result) results.push(result)
+    }
+    expect(results).toEqual([{ fps: 50, slowMs: 20, moment: 'start' }, { fps: 25, slowMs: 40, moment: 'later' }])
   })
 
   it('judges', () => {

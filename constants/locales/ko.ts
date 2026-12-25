@@ -637,7 +637,7 @@ export const ko = {
   },
   privacy: {
     analytics: '익명 사용 통계 보내기',
-    analyticsHint: '어떤 기능을 많이 쓰는지만 익명으로 모아요. 이름이나 백업 코드는 보내지 않아요.',
+    analyticsHint: '어떤 기능을 많이 쓰는지, 화면이 부드러운지만 익명으로 모아요. 이름이나 백업 코드는 보내지 않아요.',
     link: '개인정보처리방침',
   },
   guide: {

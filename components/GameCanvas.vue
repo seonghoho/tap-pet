@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Mate } from '~/game/housemates'
 import type { GameStage, Insets, StageMode } from '~/game/stage'
 import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
+import { PaceMeter } from '~/utils/speedCheck'
 
 // The 3D world behind the whole interface. Three.js loads only in the browser; until it is
 // ready (or when WebGL is missing) a still picture of the same friend stands in.
@@ -89,6 +90,7 @@ onMounted(async () => {
     stage.setStill(motionQuery.matches)
     syncAll()
     stage.start()
+    measurePace(stage)
     window.addEventListener('resize', resize)
     window.addEventListener('pointermove', follow, { passive: true })
     followBubble()
@@ -113,6 +115,24 @@ onBeforeUnmount(() => {
   making?.dispose()
   stage = null
 })
+
+// How smoothly real devices draw the island, so the looks can be tuned to them.
+function measurePace(live: GameStage): void {
+  const meter = new PaceMeter()
+  const upSince = performance.now()
+  live.watchPace((elapsed) => {
+    if (props.mode !== 'home') return
+    const result = meter.add(elapsed, (performance.now() - upSince) / 1000)
+    if (!result) return
+    trackEvent('speed_measured', {
+      moment: result.moment,
+      fps: result.fps,
+      slow_ms: result.slowMs,
+      device: window.matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer',
+      ...live.load,
+    })
+  })
+}
 
 function syncAll(): void {
   if (!stage) return

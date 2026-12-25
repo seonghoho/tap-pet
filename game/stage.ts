@@ -46,6 +46,8 @@ export const stageRest = { on: false }
 
 // What the speed check wants to know about a device.
 export type StageReport = { renderer: string, quality: Quality, ratio: number, calls: number, triangles: number, mates: number }
+// How much of its looks the island has given up to keep pace.
+export type StageLoad = { quality: Quality, lighter: number, mates: number }
 export type Trial = { adapts: boolean, onFrame: (elapsed: number) => void }
 
 // What a machine that cannot keep up gives away, one step at a time.
@@ -152,6 +154,7 @@ export class GameStage {
   private last = 0
   private frame = 0
   private slowTime = 0
+  private onPace: ((elapsed: number) => void) | null = null
   private step = 0
   private drawn = 0
   // Least time between two drawn frames, in seconds.
@@ -231,6 +234,7 @@ export class GameStage {
       // Chosen slowness says nothing about what the machine can do.
       if (!rests && this.trial?.adapts !== false) this.watchSpeed(elapsed)
       this.trial?.onFrame(elapsed)
+      if (!rests) this.onPace?.(elapsed)
       // The first frame's timestamp can predate start(); time must never run backwards.
       this.playRound(Math.min(Math.max(elapsed, 0), 0.25))
       this.tick(Math.min(Math.max(elapsed, 0), 0.05))
@@ -387,6 +391,15 @@ export class GameStage {
   // For the speed check: every frame at full pace, with or without the usual lightening.
   setTrial(trial: Trial | null): void {
     this.trial = trial
+  }
+
+  // Tells the length of every frame drawn at full pace, leaving out the restful ones.
+  watchPace(onPace: (elapsed: number) => void): void {
+    this.onPace = onPace
+  }
+
+  get load(): StageLoad {
+    return { quality: this.quality, lighter: this.step, mates: this.mates.count }
   }
 
   report(): StageReport {

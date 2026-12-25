@@ -92,6 +92,23 @@ export const CHARTS = [
     description: '꾸미기를 연 사람이 하루 안에 결제까지 간 비율. 결제 키를 넣기 전에는 비어 있습니다.',
     query: funnel(30, [1, 'day'], [step('shop_viewed', '꾸미기를 엶'), step('checkout_started', '결제창을 엶'), step('purchase_completed', '구매함')]),
   },
+  {
+    name: '10. 휴대폰에서 느린 사람',
+    description: '속도를 잰 휴대폰 이용자 중 초당 28장을 못 넘긴 사람의 비율. 10%를 넘으면 휴대폰 화질과 섬의 친구 수를 줄입니다.',
+    query: trend(30, [
+      people('speed_measured', '느린 사람', is('device', 'phone'), { key: 'fps', value: 28, operator: 'lt', type: 'event' }),
+      people('speed_measured', '속도를 잰 사람', is('device', 'phone')),
+    ], percent('A / B * 100')),
+  },
+  {
+    name: '11. 휴대폰이 따뜻해지면',
+    description: '휴대폰의 초당 장면 수(가운데 값). 처음과 3분 뒤의 차이가 크면 기기가 뜨거워져 느려진다는 뜻입니다.',
+    query: trend(30, ['start', 'later'].map((moment) => step('speed_measured', moment === 'start' ? '처음' : '3분 뒤', {
+      math: 'median',
+      math_property: 'fps',
+      properties: [is('device', 'phone'), is('moment', moment)],
+    }))),
+  },
 ]
 
 export async function makeDashboard({ key, project, host = 'https://us.posthog.com', fetch = globalThis.fetch, log = console.log }) {
