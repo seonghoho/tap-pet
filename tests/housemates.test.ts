@@ -2,6 +2,7 @@ import { Ray, Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import type { Particles } from '~/game/effects'
 import { Housemates, MATE_SPOTS, type Mate } from '~/game/housemates'
+import { Meeting, SCENE_KINDS } from '~/game/meeting'
 
 // Eyes are painted on a canvas, which this environment does not have.
 const context = new Proxy({}, { get: () => () => ({ addColorStop: () => {} }), set: () => true })
@@ -44,10 +45,47 @@ describe('resting friends on the island', () => {
   it('feels a stroke only where a friend sits, and not while they are away', async () => {
     const island = new Housemates('low')
     await island.invite(mates('cat'), now)
-    expect(island.stroke(aimAt(0), 0, particles)).toBe(true)
+    expect(island.stroke(aimAt(0), 0, particles)).toBe('cat')
     expect(particles.emit).toHaveBeenCalledWith('heart', expect.any(Number), expect.anything(), expect.any(Number))
-    expect(island.stroke(aimAt(1), 0, particles)).toBe(false)
+    expect(island.stroke(aimAt(1), 0, particles)).toBeNull()
     island.root.visible = false
-    expect(island.stroke(aimAt(0), 0, particles)).toBe(false)
+    expect(island.stroke(aimAt(0), 0, particles)).toBeNull()
+  })
+
+  it('sends a guest over, and back to its own place afterwards', async () => {
+    const island = new Housemates('low')
+    await island.invite(mates('cat', 'dog', 'rabbit', 'penguin', 'hedgehog'), now)
+    for (const [seat, guest] of (['cat', 'dog', 'rabbit', 'penguin', 'hedgehog'] as const).entries()) {
+      const meeting = new Meeting(guest, island.sideOf(guest)!, 'dance')
+      let time = 0
+      const run = (seconds: number, visiting: Meeting | null) => {
+        for (const end = time + seconds; time < end; time += 0.05) island.update(0.05, time, { night: true, still: false, cheering: false, watchX: 0, meeting: visiting }, particles)
+      }
+      run(4, meeting)
+      expect(island.isAt(guest, meeting.guestAt)).toBe(true)
+      run(5, null)
+      expect(island.isAt(guest, MATE_SPOTS[seat]!)).toBe(true)
+    }
+  })
+})
+
+describe('a scene between friends', () => {
+  it('starts when both are there, and ends by itself', () => {
+    for (const kind of SCENE_KINDS) {
+      const meeting = new Meeting('cat', -1, kind)
+      meeting.step(1, false)
+      expect(meeting.isActing).toBe(false)
+      meeting.step(0.1, true)
+      expect(meeting.isActing).toBe(true)
+      expect(Object.values(meeting.host).some(Boolean)).toBe(true)
+      for (let i = 0; i < 80; i += 1) meeting.step(0.1, false)
+      expect(meeting.isOver).toBe(true)
+    }
+  })
+
+  it('gives up on a friend who cannot make it', () => {
+    const meeting = new Meeting('cat', 1, 'hello')
+    for (let i = 0; i < 100; i += 1) meeting.step(0.1, false)
+    expect(meeting).toMatchObject({ isActing: false, isOver: true })
   })
 })

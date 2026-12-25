@@ -3,6 +3,7 @@
 import { Group, MathUtils, type Ray, Sphere, Vector3 } from 'three'
 import type { PetOutfitId, PetSpecies } from '~/types/pet'
 import type { Particles } from './effects'
+import type { Meeting } from './meeting'
 import { PetModel, type Quality, sculptFriend } from './pet'
 import { groundHeight } from './world'
 
@@ -14,8 +15,10 @@ const SCALE = 0.68
 // One nap and one look around, in seconds.
 const ROUND = 40
 const NAP = 0.55
+// Units per second, on short legs.
+const PACE = 0.95
 
-type Seated = { mate: Mate, pet: PetModel, spot: Group, seat: number, entrance: number, pettedUntil: number, nextZ: number }
+type Seated = { mate: Mate, pet: PetModel, spot: Group, seat: number, isAwake: boolean, entrance: number, pettedUntil: number, nextZ: number }
 
 export class Housemates {
   readonly root = new Group()
@@ -65,8 +68,26 @@ export class Housemates {
     this.sendAway()
   }
 
-  // The friend under the finger, happy about it. False when nobody was there.
-  stroke(ray: Ray, time: number, particles: Particles): boolean {
+  // Friends who are up, for a visit nobody asked for.
+  get awake(): PetSpecies[] {
+    return [...this.seated.values()].filter(({ isAwake }) => isAwake).map(({ mate }) => mate.species)
+  }
+
+  // Which side of the lawn a friend sits on; null when it is not here.
+  sideOf(species: PetSpecies): 1 | -1 | null {
+    const mate = this.seated.get(species)
+
+    return mate ? (MATE_SPOTS[mate.seat]![0] < 0 ? -1 : 1) : null
+  }
+
+  isAt(species: PetSpecies, [x, z]: readonly [number, number]): boolean {
+    const spot = this.seated.get(species)?.spot.position
+
+    return spot !== undefined && Math.hypot(spot.x - x, spot.z - z) < 0.06
+  }
+
+  // The friend under the finger, happy about it. Null when nobody was there.
+  stroke(ray: Ray, time: number, particles: Particles): PetSpecies | null {
     for (const mate of this.seated.values()) {
       const { x, y, z } = mate.spot.position
       if (!this.root.visible || !ray.intersectsSphere(new Sphere(new Vector3(x, y + 0.85, z), 0.8))) continue
@@ -74,13 +95,13 @@ export class Housemates {
       mate.pet.poke(1)
       particles.emit('heart', 4, { x, y: y + 1.6, z: z + 0.4 }, 0.4)
 
-      return true
+      return mate.mate.species
     }
 
-    return false
+    return null
   }
 
-  update(dt: number, time: number, mood: { night: boolean, still: boolean, cheering: boolean, watchX: number }, particles: Particles): void {
+  update(dt: number, time: number, mood: { night: boolean, still: boolean, cheering: boolean, watchX: number, meeting: Meeting | null }, particles: Particles): void {
     if (!this.root.visible) return
     for (const mate of this.seated.values()) {
       const { pet, spot, seat } = mate
@@ -88,17 +109,32 @@ export class Housemates {
       const pop = 1 - (1 - mate.entrance) ** 3
       spot.scale.setScalar(SCALE * (mood.still ? 1 : pop + Math.sin(mate.entrance * Math.PI) * 0.1))
       const petted = time < mate.pettedUntil
+      const meeting = mood.meeting?.guest === mate.mate.species ? mood.meeting : null
+      const [toX, toZ] = meeting ? meeting.guestAt : MATE_SPOTS[seat]!
+      const dx = toX - spot.position.x
+      const dz = toZ - spot.position.z
+      const distance = Math.hypot(dx, dz)
+      const isWalking = distance > 0.03 && !petted && !mood.still
+      if (isWalking) {
+        const step = Math.min(distance, dt * PACE) / distance
+        spot.position.x += dx * step
+        spot.position.z += dz * step
+        spot.position.y = groundHeight(spot.position.x, spot.position.z) + 0.05
+      }
       // Everyone keeps their own hours, except at night.
-      const isNapping = !petted && !mood.cheering && (mood.night || (time / ROUND + seat * 0.37) % 1 < NAP)
+      const isNapping = !petted && !meeting && !isWalking && !mood.cheering && (mood.night || (time / ROUND + seat * 0.37) % 1 < NAP)
       const side = MathUtils.clamp((mood.watchX - spot.position.x) * 0.35, -0.8, 0.8)
-      spot.rotation.y = MathUtils.damp(spot.rotation.y, isNapping ? side * 0.4 : side, 3, dt)
+      mate.isAwake = !isNapping
+      const heading = isWalking ? MathUtils.clamp(Math.atan2(dx, dz), -1.4, 1.4) : meeting ? -meeting.hostTurn : isNapping ? side * 0.4 : side
+      spot.rotation.y = MathUtils.damp(spot.rotation.y, heading, isWalking || meeting ? 7 : 3, dt)
+      const role = meeting?.guestRole
       pet.update(dt, time + seat * 7, {
         mood: isNapping ? 'sleepy' : 'happy',
-        action: null,
-        walk: 0,
+        action: role?.action ?? null,
+        walk: isWalking ? 1 : 0,
         look: { x: isNapping ? 0 : side * 0.6, y: 0 },
-        petted,
-        cheering: mood.cheering,
+        petted: petted || (role?.petted ?? false),
+        cheering: mood.cheering || (role?.cheering ?? false),
         still: mood.still,
       })
       if (isNapping && !mood.still && time > mate.nextZ) {
@@ -132,6 +168,6 @@ export class Housemates {
     spot.scale.setScalar(0.001)
     spot.add(pet.root)
     this.root.add(spot)
-    this.seated.set(mate.species, { mate, pet, spot, seat, entrance: 0, pettedUntil: 0, nextZ: 0 })
+    this.seated.set(mate.species, { mate, pet, spot, seat, isAwake: false, entrance: 0, pettedUntil: 0, nextZ: 0 })
   }
 }
