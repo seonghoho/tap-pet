@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { getSuggestedName } from '~/constants/petNames'
-import type { PetFriend, PetSpecies } from '~/types/pet'
+import type { PetFriend, PetOutfitId, PetSpecies } from '~/types/pet'
+import type { Household } from '~/utils/shareLink'
 
 // Everyone there is to meet: who is out now, who is resting, and who has not come yet.
 const SPECIES: PetSpecies[] = ['cat', 'dog', 'hedgehog', 'rabbit', 'penguin', 'hamster']
@@ -15,6 +16,9 @@ const props = defineProps<{
   // What the next friend costs; null when everyone is here.
   price: number | null
   coins: number
+  outfit: PetOutfitId | null
+  // Everyone together, for a card; null while the first friend is alone.
+  household: Household | null
 }>()
 
 const emit = defineEmits<{
@@ -90,4 +94,16 @@ function invite(): void {
       </button>
     </div>
   </section>
+
+  <ShareCardButton
+    v-if="household"
+    :species="species"
+    :name="name"
+    :level="level"
+    :streak-days="0"
+    :outfit="outfit"
+    :household="household"
+    source="friends"
+    :label="messages.shareCard.groupButton"
+  />
 </template>

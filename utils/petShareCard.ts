@@ -6,6 +6,8 @@ export const SHARE_CARD_HEIGHT = 1350
 export type ShareCardInput = {
   species: PetSpecies
   outfit?: PetOutfitId | null
+  // Everyone else in the picture, when it is of the whole household.
+  others?: readonly { species: PetSpecies, outfit: PetOutfitId | null }[]
   name: string
   subtitle: string
   highlight: string
@@ -29,12 +31,15 @@ export async function renderShareCard(input: ShareCardInput): Promise<Blob> {
   const context = canvas.getContext('2d')
   if (!context) throw new Error('Canvas is not available.')
 
-  const [{ renderPortrait }, { SPECIES }] = await Promise.all([
+  const [{ renderPortrait, renderGroupPortrait }, { SPECIES }] = await Promise.all([
     import('~/game/portrait'),
     import('~/game/species'),
     document.fonts?.ready,
   ])
-  const pet = await loadImage(renderPortrait({ species: input.species, status: 'excited', cheering: true, outfit: input.outfit, size: 860 }))
+  const picture = input.others?.length
+    ? renderGroupPortrait({ species: input.species, outfit: input.outfit ?? null }, input.others, 860)
+    : renderPortrait({ species: input.species, status: 'excited', cheering: true, outfit: input.outfit, size: 860 })
+  const pet = await loadImage(picture)
   drawBackdrop(context, SPECIES[input.species].sky)
   context.drawImage(pet, SHARE_CARD_WIDTH / 2 - 430, 60, 860, 860)
   drawCaption(context, input)

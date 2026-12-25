@@ -58,7 +58,7 @@ export async function filmShareCard(
   if (signal.aborted) return null
 
   stageRest.on = true
-  const film = createPetFilm(input.species, input.outfit ?? null, 800)
+  const film = createPetFilm({ species: input.species, outfit: input.outfit ?? null }, input.others ?? [], 800)
   let recorder: MediaRecorder | null = null
   try {
     const draw = (time: number) => {

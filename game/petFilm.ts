@@ -1,11 +1,9 @@
 // The friend performing on its own transparent canvas, for cards that move.
 import { NeutralToneMapping, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
-import type { PetOutfitId, PetSpecies } from '~/types/pet'
 import { Particles, createBall } from './effects'
 import { furClock } from './fur'
 import { BEAT } from './moves'
-import { HAT_HEIGHT } from './outfits'
-import { PetModel } from './pet'
+import { GroupShot, type Sitter } from './groupShot'
 import { lightScene } from './stage'
 
 // Its own way of playing, twice, then a cheer.
@@ -19,7 +17,7 @@ export type PetFilm = {
   dispose: () => void
 }
 
-export function createPetFilm(species: PetSpecies, outfit: PetOutfitId | null, size: number): PetFilm {
+export function createPetFilm(host: Sitter, others: readonly Sitter[], size: number): PetFilm {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true })
   renderer.toneMapping = NeutralToneMapping
   renderer.shadowMap.enabled = true
@@ -29,15 +27,14 @@ export function createPetFilm(species: PetSpecies, outfit: PetOutfitId | null, s
 
   const scene = new Scene()
   lightScene(scene)
-  const pet = new PetModel(species, 'medium')
-  pet.wear(outfit)
+  const group = new GroupShot(host, others, 'medium')
   const ball = createBall()
   const particles = new Particles()
-  scene.add(pet.root, ball, particles.root)
+  scene.add(group.root, ball, particles.root)
 
   const camera = new PerspectiveCamera(20, 1, 0.1, 60)
   // Tall enough for the highest jump, ears and hat included, with the feet always in the same place.
-  const height = 3.9 + (species === 'rabbit' ? 0.7 : 0) + (outfit ? HAT_HEIGHT[outfit] ?? 0 : 0)
+  const height = Math.max(group.height + 1.4, group.width + 0.5)
   const view = { y: height * 0.385, height }
   camera.position.set(0, view.y + 0.7, view.height / (2 * Math.tan((camera.fov * Math.PI) / 360)))
   camera.lookAt(0, view.y, 0)
@@ -47,7 +44,7 @@ export function createPetFilm(species: PetSpecies, outfit: PetOutfitId | null, s
   let hasCheered = false
   const step = (dt: number, time: number) => {
     const plays = time < PLAY
-    pet.update(dt, time, { mood: 'happy', action: plays ? 'play' : null, walk: 0, look: { x: 0, y: 0 }, petted: false, cheering: !plays })
+    group.update(dt, time, { mood: 'happy', action: plays ? 'play' : null, walk: 0, look: { x: 0, y: 0 }, petted: false, cheering: !plays })
     ball.visible = plays
     ball.position.set(Math.sin(time * 3.2) * 1.2, 0.3 + Math.abs(Math.sin(time * 6.4 + 1.57)) * 2.3, 0.75)
     ball.rotation.set(time * 5, 0, time * 4)
@@ -74,7 +71,7 @@ export function createPetFilm(species: PetSpecies, outfit: PetOutfitId | null, s
       renderer.render(scene, camera)
     },
     dispose() {
-      pet.dispose()
+      group.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
     },

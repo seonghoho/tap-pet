@@ -1,6 +1,7 @@
 // Still pictures of the 3D friends: share cards, dressed-up tab icons, thumbnails.
 import { NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, PCFSoftShadowMap } from 'three'
 import type { PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
+import { GroupShot, type Sitter } from './groupShot'
 import { HAT_HEIGHT } from './outfits'
 import { PetModel } from './pet'
 import { lightScene } from './stage'
@@ -41,6 +42,19 @@ export function renderPortrait(input: PortraitInput): string {
   const url = snapshot(pet.root, view, size)
   pet.dispose()
   cache.set(key, url)
+
+  return url
+}
+
+// Everyone who lives together, cheering. Not kept: it is only asked for by the card.
+export function renderGroupPortrait(host: Sitter, others: readonly Sitter[], size: number): string {
+  const group = new GroupShot(host, others, 'high')
+  for (let i = 0; i < 90; i += 1) {
+    group.update(1 / 60, 0, { mood: 'excited', action: null, walk: 0, look: { x: 0, y: 0 }, petted: false, cheering: true, still: true })
+  }
+  const height = Math.max(group.height + 0.35, group.width)
+  const url = snapshot(group.root, { y: height / 2 - 0.15, height }, size)
+  group.dispose()
 
   return url
 }

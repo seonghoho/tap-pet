@@ -629,6 +629,11 @@ export const en = {
     fresh: 'Just met today',
     footer: 'Tab Pet · a tiny friend in your tab',
     text: 'Meet my tab friend {name}',
+    groupButton: 'Take a group photo',
+    groupName: '{name} & friends',
+    group: '{count} friends, one island',
+    groupAll: 'All six friends together',
+    groupText: 'Come visit {name}\'s island! Everyone is waiting',
   },
   privacy: {
     analytics: 'Share anonymous usage stats',

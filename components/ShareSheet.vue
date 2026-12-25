@@ -9,7 +9,7 @@ const props = defineProps<{
   card: ShareCardInput
   link: string
   text: string
-  source: 'panel' | 'celebration' | 'challenge'
+  source: 'panel' | 'celebration' | 'challenge' | 'friends'
 }>()
 
 const emit = defineEmits<{
