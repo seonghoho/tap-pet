@@ -110,6 +110,7 @@ export default defineNuxtConfig({
       appEnv: process.env.NUXT_PUBLIC_APP_ENV || vercelStage || 'development',
       posthogKey: process.env.NUXT_PUBLIC_POSTHOG_KEY ?? '',
       posthogHost: process.env.NUXT_PUBLIC_POSTHOG_HOST ?? 'https://us.i.posthog.com',
+      feedbackUrl: process.env.NUXT_PUBLIC_FEEDBACK_URL ?? '',
       pushKey: process.env.NUXT_PUBLIC_PUSH_KEY ?? '',
       sentryDsn: process.env.NUXT_PUBLIC_SENTRY_DSN ?? '',
     },

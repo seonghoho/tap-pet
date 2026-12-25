@@ -179,6 +179,8 @@ function importCode(): void {
     <a class="card__link" href="/privacy.html" target="_blank" rel="noopener">{{ messages.privacy.link }}</a>
   </section>
 
+  <FeedbackCard />
+
   <details class="fold">
     <summary>{{ messages.guide.heading }}</summary>
     <template v-for="section in messages.guide.sections" :key="section.title">

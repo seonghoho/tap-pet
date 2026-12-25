@@ -22,6 +22,8 @@ export type AnalyticsEvents = {
   daily_goal_claimed: { streak: number, goal: string, all: boolean }
   friend_invited: { species: PetSpecies, friends: number, coins_left: number }
   photo_taken: { view: 'near' | 'island', result: 'kept' | 'full' | 'failed' }
+  // How it left, never what it says.
+  feedback_sent: { way: 'mail' | 'link' | 'copy' }
   photo_shared: { result: 'shared' | 'downloaded', source: 'camera' | 'album' }
   album_opened: { memories: number }
   friend_called: { species: PetSpecies, friends: number }

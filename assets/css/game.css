@@ -1107,6 +1107,17 @@ textarea:focus {
   color: var(--berry);
 }
 
+.feedback small {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.card .feedback__notice {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 .steps {
   display: grid;
   font-size: 15px;
