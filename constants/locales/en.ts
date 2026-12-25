@@ -637,7 +637,7 @@ export const en = {
   },
   privacy: {
     analytics: 'Share anonymous usage stats',
-    analyticsHint: 'Only which features get used, anonymously. Never your pet\'s name or backup code.',
+    analyticsHint: 'Only which features get used and how smoothly it runs, anonymously. Never your pet\'s name or backup code.',
     link: 'Privacy',
   },
   guide: {

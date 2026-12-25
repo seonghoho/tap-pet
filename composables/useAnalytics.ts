@@ -1,7 +1,9 @@
 import { isAnalyticsOptedOut } from '~/composables/useAnalyticsConsent'
 import type { ShopProductId } from '~/constants/shop'
+import type { Quality } from '~/game/pet'
 import type { GameId } from '~/game/round'
 import type { DecorId, PetAction, PetOutfitId, PetReturnReportBucket, PetSpecies, PetStatus, SeasonEventId, TitleMode } from '~/types/pet'
+import type { PaceMoment } from '~/utils/speedCheck'
 
 // Every product event in one typed map, so dashboards and code agree on names.
 // See docs/06-analytics-events.md for what each one is for.
@@ -52,6 +54,15 @@ export type AnalyticsEvents = {
   island_visited: { has_pet: boolean, gift: boolean }
   sound_toggled: { enabled: boolean }
   outfit_tried: { outfit: PetOutfitId }
+  speed_measured: {
+    moment: PaceMoment
+    fps: number
+    slow_ms: number
+    device: 'phone' | 'computer'
+    quality: Quality
+    lighter: number
+    mates: number
+  }
   outfit_changed: { outfit: PetOutfitId | 'none' }
 }
 

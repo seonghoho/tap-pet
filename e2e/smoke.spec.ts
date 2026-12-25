@@ -580,3 +580,19 @@ test('the speed check runs without touching the friend who lives here', async ({
   await expect(page.getByRole('listitem').first()).toContainText('초당', { timeout: 30_000 })
   expect(await page.evaluate(() => localStorage.getItem('tab-pet:state'))).toBe(before)
 })
+
+test('an ordinary visit tells once how smoothly it ran, and nothing about whose it was', async ({ page }) => {
+  await seedPet(page)
+  await page.addInitScript(() => {
+    const kept: Record<string, unknown>[] = []
+    Object.assign(window, { keptEvents: kept })
+    window.addEventListener('tabpet:analytics', (event) => kept.push((event as CustomEvent).detail))
+  })
+  await page.goto('/')
+  const measured = () => page.evaluate(() => (window as unknown as { keptEvents: Record<string, unknown>[] }).keptEvents.filter(({ event }) => event === 'tab_pet_speed_measured'))
+  await expect.poll(async () => (await measured()).length, { timeout: 50_000 }).toBe(1)
+  const [speed] = await measured()
+  expect(Object.keys(speed!).sort()).toEqual(['device', 'event', 'fps', 'lighter', 'mates', 'moment', 'quality', 'slow_ms'])
+  expect(speed).toMatchObject({ moment: 'start', mates: 0 })
+  expect(speed!.fps).toBeGreaterThan(0)
+})

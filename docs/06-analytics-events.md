@@ -22,9 +22,7 @@
 | 바이럴 계수 (K) | 공유 1건당 `pet_created(source=invite)` 수 × 활성 사용자당 공유 수 | `share_card_created`, `invite_landed`, `pet_created` |
 | 도전장 전환 | `challenge_landed` → `game_started(source=challenge)` 비율, `game_started` 중 `again` 비율 | |
 | 설치·알림 효과 | `app_opened` 한 사용자의 D7 재방문율을 나머지와 비교 | `app_installed`, `app_opened`, `notifications_toggled` |
-| 시즌 이벤트 참여 | 이벤트 기간 활성 사용자 중 `season_stamp` 1개 이상 비율, 1개 → 5개 완주율, 이벤트 밖 기간과 재방문율 비교 | `friend_invited` | `species`, `friends`, `coins_left` | 코인으로 새 친구를 데려옴. `friends`는 이제 함께 사는 수 |
-| `friend_called` | `species`, `friends` | 쉬던 친구를 불러 바꿔 돌봄 |
-| `season_stamp` |
+| 시즌 이벤트 참여 | 이벤트 기간 활성 사용자 중 `season_stamp` 1개 이상 비율, 1개 → 5개 완주율, 이벤트 밖 기간과 재방문율 비교 | `season_stamp` |
 | 구매 전환 | `checkout_started` → `purchase_completed` 비율, 상점 노출 대비 구매율 | `shop_viewed`, `checkout_started`, `purchase_completed` |
 
 ## 첫 주 퍼널
@@ -46,6 +44,8 @@
 | `care_limit_reached` | `level` | 돌봄 직후 남은 횟수가 0이 됨 |
 | `care_recharge_used` | – | 하루 한 번 충전을 실제로 사용 |
 | `daily_goal_claimed` | `streak`, `goal`, `all` (셋을 다 받았는지) | 오늘의 목표 하나의 보상 수령 |
+| `friend_invited` | `species`, `friends`, `coins_left` | 코인으로 새 친구를 데려옴. `friends`는 이제 함께 사는 수 |
+| `friend_called` | `species`, `friends` | 쉬던 친구를 불러 바꿔 돌봄 |
 | `decor_bought` | `item`, `coins_left` | 코인으로 섬 물건을 삼 |
 | `island_shared` | `result` (`shared`/`copied`), `source` (`closet`/`visit`) | 섬 구경 링크를 보냄 |
 | `island_visited` | `has_pet`, `gift` | 섬 구경 링크로 들어옴. `gift`는 하루 한 번 코인을 받았는지 |
@@ -79,3 +79,4 @@
 | `purchase_failed` | `code` | 결제 실패 또는 승인 실패 (사용자 취소 제외) |
 | `purchase_restored` | `ok` | 주문번호로 구매 복원 시도 |
 | `outfit_changed` | `outfit` | 옷 입히기 변경 |
+| `speed_measured` | `moment` (`start`/`later`), `fps`, `slow_ms`, `device` (`phone`/`computer`), `quality`, `lighter`, `mates` | 섬을 10초 동안 그린 속도. 한 번 열 때 많아야 두 번: 5초가 지난 뒤(`start`)와 3분이 지난 뒤(`later`). `slow_ms`는 느린 5% 장면의 길이, `lighter`는 자동으로 가벼워진 단계(0~3), `mates`는 곁에 쉬는 친구 수. 그래픽카드 이름은 보내지 않음 |
