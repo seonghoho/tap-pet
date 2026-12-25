@@ -629,6 +629,11 @@ export const ko = {
     fresh: '오늘 처음 만났어요',
     footer: 'Tab Pet · 탭 한 칸에 사는 작은 친구',
     text: '탭에 사는 내 친구 {name}, 소개할게요',
+    groupButton: '모두 함께 사진 찍기',
+    groupName: '{name}네 친구들',
+    group: '{count}명이 함께 살아요',
+    groupAll: '여섯 친구를 모두 만났어요',
+    groupText: '{name}네 섬에 놀러 오세요! 친구들이 기다리고 있어요',
   },
   privacy: {
     analytics: '익명 사용 통계 보내기',

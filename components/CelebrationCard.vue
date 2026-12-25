@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { PetGift, PetOutfitId, PetSeasonGift, PetSpecies } from '~/types/pet'
+import type { Household } from '~/utils/shareLink'
 
 // A happy moment (level up, streak milestone): the pet cheers on the island while this
 // card says why, with the one button that matters right then: show a friend.
@@ -18,6 +19,8 @@ const props = defineProps<{
   level: number
   streakDays: number
   outfit?: PetOutfitId | null
+  // Everyone who lives here, for the card about a new friend.
+  household?: Household
 }>()
 
 const emit = defineEmits<{
@@ -144,6 +147,7 @@ onBeforeUnmount(() => {
           :streak-days="streakDays"
           :outfit="outfit"
           :highlight="copy.highlight"
+          :household="celebration.kind === 'friend' ? household : undefined"
           source="celebration"
           :label="messages.celebration.share"
           primary

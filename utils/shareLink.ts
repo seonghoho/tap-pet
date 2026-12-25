@@ -96,6 +96,9 @@ export type IslandView = {
   topLevel: number
 }
 
+// Everyone who lives together, for a card of them all.
+export type Household = { island: IslandView, names: readonly string[], isComplete: boolean }
+
 export function buildIslandUrl(origin: string, island: IslandView): string {
   const url = new URL(buildShareUrl(origin, island.species, 'island'))
   url.searchParams.set('utm_source', 'island')

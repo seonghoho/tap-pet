@@ -310,6 +310,20 @@ test('the friend card can be a photo, and closing it keeps the sheet open', asyn
   await expect(page.getByRole('dialog', { name: '성장' })).toBeVisible()
 })
 
+test('everyone who lives together fits on one card', async ({ page }) => {
+  await seedPet(page, { friends: [{ species: 'cat', name: '나비' }, { species: 'dog', name: '몽이' }] })
+  await page.goto('/')
+  await page.getByRole('button', { name: '성장', exact: true }).click()
+  await page.getByRole('button', { name: '친구 도감' }).click()
+  await page.getByRole('button', { name: '모두 함께 사진 찍기' }).click()
+  const card = page.getByRole('dialog', { name: '친구 카드' })
+  await expect(card.getByRole('img', { name: '콩이네 친구들' })).toBeVisible()
+  await page.evaluate(() => [...document.querySelectorAll<HTMLButtonElement>('.share-sheet__kinds button')][1]?.click())
+  const saved = page.waitForEvent('download', { timeout: 60_000 })
+  await card.getByRole('button', { name: '저장하기' }).click({ timeout: 60_000 })
+  expect((await saved).suggestedFilename()).toBe('tab-pet-hamster.png')
+})
+
 test('a dare link opens the game with the friend\'s score, once', async ({ page }) => {
   await seedPet(page)
   await page.goto('/?ref=share&pet=cat&challenge=42.300#by=%EB%AA%BD%EC%9D%B4')

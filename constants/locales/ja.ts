@@ -629,6 +629,11 @@ export const ja = {
     fresh: '今日はじめて会いました',
     footer: 'Tab Pet · タブにすむ小さな友だち',
     text: 'タブにすむ友だち {name} を紹介します',
+    groupButton: 'みんなで写真を撮る',
+    groupName: '{name}となかまたち',
+    group: '{count}匹でいっしょに暮らしています',
+    groupAll: '6匹みんなに出会えました',
+    groupText: '{name}の島に遊びに来てね！みんなで待っています',
   },
   privacy: {
     analytics: '匿名の利用統計を送る',

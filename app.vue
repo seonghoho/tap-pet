@@ -209,6 +209,12 @@ const ownIsland = computed<IslandView | null>(() => {
     topLevel: getIslandLevel(own as PetState),
   }
 })
+const household = computed(() => {
+  const own = currentPet.value as PetState | null
+  if (!own?.friends?.length || !ownIsland.value) return null
+
+  return { island: ownIsland.value, names: [own.name, ...own.friends.map(({ name }) => name)], isComplete: getFriendPrice(own) === null }
+})
 const restingMates = computed(() => visit.value?.mates ?? ownMates.value)
 const isDecorating = computed(() => sheet.value === 'closet' && dressing.value === 'island')
 const canvasLabel = computed(() =>
@@ -885,6 +891,8 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
                 :friends="(currentPet as PetState).friends ?? []"
                 :price="getFriendPrice(currentPet as PetState)"
                 :coins="currentPet.island.coins"
+                :outfit="ownedOutfit"
+                :household="household"
                 @call="handleCall"
                 @invite="handleInvite"
               />
@@ -947,6 +955,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :level="currentPet.growth.level"
           :streak-days="pet.streakInfo.value?.current ?? 0"
           :outfit="ownedOutfit"
+          :household="household ?? undefined"
           @close="closeCelebration"
         />
       </main>
