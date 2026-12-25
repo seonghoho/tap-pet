@@ -21,13 +21,15 @@ import { type Frame, PHOTO_WIDTH } from '~/utils/islandPhoto'
 import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { Particles, createBall, createPillow, createRainCloud, createSnack, createStar, createStormCloud } from './effects'
 import { furClock, thinFur } from './fur'
-import { Housemates, type Mate } from './housemates'
+import { HOST_SINGER, Housemates, type Mate } from './housemates'
 import { HAT_HEIGHT } from './outfits'
 import { Meeting, SCENE_KINDS } from './meeting'
 import { PetModel, type Quality, sculptFriend } from './pet'
 import { type AnyRound, createRound } from './games'
 import { RopeRound } from './jumpRope'
 import { RopeShow } from './ropeShow'
+import { SINGERS, SongRound } from './copySong'
+import { SongShow } from './songShow'
 import type { GameId, RoundEvent } from './round'
 import { type DropKind, LANE, SnackRound } from './snackCatch'
 import { SPECIES } from './species'
@@ -41,6 +43,8 @@ const NIGHT = { top: '#232a63', middle: '#4a4796', bottom: '#8f78c9' }
 
 // Where the friend stands during a mini game: in front of the house, under open sky.
 const ROUND_Z = 1.35
+// Small enough to stand next to the others in the choir.
+const CHOIR_SCALE = 0.63
 
 // Set while a card is being filmed, so the island gives its share of the graphics card.
 export const stageRest = { on: false }
@@ -188,6 +192,7 @@ export class GameStage {
   private round: AnyRound | null = null
   private onRound: ((event: RoundEvent, round: AnyRound) => void) | null = null
   private rope: RopeShow | null = null
+  private choir: SongShow | null = null
   private readonly rain = new Map<number, Object3D>()
   private readonly spare: Record<DropKind, Object3D[]> = { snack: [], gold: [], storm: [] }
   private steerX = 0
@@ -476,7 +481,13 @@ export class GameStage {
     }
     this.onRound = onRound
     this.world?.setClear(true)
-    this.mates.root.visible = false
+    this.mates.root.visible = game === 'song'
+    if (game === 'song') {
+      this.choir ??= new SongShow(ROUND_Z)
+      this.choir.hush()
+      this.scene.add(this.choir.root)
+      this.mates.joinChoir(this.choir)
+    }
     this.meeting = null
     this.steerX = 0
     this.steerKey = 0
@@ -490,6 +501,9 @@ export class GameStage {
     this.mates.root.visible = this.mode === 'home'
     for (const [id] of this.rain) this.clearDrop(id)
     this.rope?.root.removeFromParent()
+    this.choir?.root.removeFromParent()
+    this.mates.joinChoir(null)
+    this.spot.scale.setScalar(1)
     this.nextWalk = this.time + 3
     this.walkTo.set(0, 0.5)
   }
@@ -501,11 +515,28 @@ export class GameStage {
   // A finger comes down: jump, or run there.
   touch(clientX: number): void {
     if (this.round instanceof RopeRound) this.round.tap()
+    else if (this.round instanceof SongRound) this.sing(this.singerAt(clientX))
     else this.steer(clientX)
   }
 
   jump(): void {
     if (this.round instanceof RopeRound) this.round.tap()
+  }
+
+  sing(singer: number): void {
+    if (this.round instanceof SongRound) this.round.tap(singer)
+  }
+
+  // They stand in a row, so anywhere above or below one is close enough.
+  private singerAt(clientX: number): number {
+    const rect = this.canvas.getBoundingClientRect()
+    const off = Array.from({ length: SINGERS }, (_, i) => {
+      const { x, y, z } = this.choir!.seat(i)
+
+      return Math.abs(rect.left + ((new Vector3(x, y, z).project(this.camera).x + 1) / 2) * rect.width - clientX)
+    })
+
+    return off.indexOf(Math.min(...off))
   }
 
   // The friend runs to wherever the finger or mouse is.
@@ -659,6 +690,10 @@ export class GameStage {
       this.playRope(elapsed, round)
       return
     }
+    if (round instanceof SongRound) {
+      this.playSong(elapsed, round)
+      return
+    }
     const events = round.advance(elapsed, this.steerKey ? this.steerKey * LANE : this.steerX)
     const seen = new Set<number>()
     for (const drop of round.drops) {
@@ -701,6 +736,31 @@ export class GameStage {
       else if (event.type === 'trip') {
         this.pet?.poke(1)
         this.particles.emit('crumb', 12, { x: 0, y: 0.3, z: ROUND_Z + 0.5 }, 0.5)
+      }
+      this.onRound?.(event, round)
+    }
+  }
+
+  private playSong(elapsed: number, round: SongRound): void {
+    const choir = this.choir!
+    const events = round.advance(elapsed)
+    choir.update(elapsed, this.time)
+    for (const event of events) {
+      if (event.type === 'sing' || event.type === 'note') {
+        choir.sing(event.singer)
+        this.mates.sing(event.singer)
+        if (event.singer === HOST_SINGER) this.pet?.poke(0.8)
+        const { x, y, z } = choir.seat(event.singer)
+        this.particles.emit('note', 2, { x, y: y + 1.7, z: z + 0.4 }, 0.25)
+      } else if (event.type === 'gold') {
+        for (let i = 0; i < SINGERS; i += 1) {
+          const { x, y, z } = choir.seat(i)
+          choir.sing(i)
+          this.particles.emit('star', 5, { x, y: y + 1.3, z: z + 0.3 }, 0.5)
+        }
+      } else if (event.type === 'trip') {
+        choir.hush()
+        for (let i = 0; i < SINGERS; i += 1) this.particles.emit('crumb', 3, { ...choir.seat(i), z: ROUND_Z + 0.6 }, 0.3)
       }
       this.onRound?.(event, round)
     }
@@ -749,6 +809,7 @@ export class GameStage {
 
     if (this.round) {
       if (this.round instanceof RopeRound) this.jumpRope(dt, this.round)
+      else if (this.round instanceof SongRound) this.standInChoir(dt)
       else this.runForSnacks(dt, this.round)
       return
     }
@@ -831,6 +892,18 @@ export class GameStage {
     })
   }
 
+  private standInChoir(dt: number): void {
+    const { position, scale } = this.spot
+    const to = this.choir!.seat(HOST_SINGER)
+    position.set(MathUtils.damp(position.x, to.x, 8, dt), to.y, MathUtils.damp(position.z, to.z, 8, dt))
+    scale.setScalar(MathUtils.damp(scale.x, CHOIR_SCALE, 8, dt))
+    this.facing = MathUtils.damp(this.facing, 0, 10, dt)
+    this.spot.rotation.y = this.facing
+    this.pet?.update(dt, this.time, {
+      mood: 'happy', action: null, walk: 0, look: { x: 0, y: 0 }, petted: false, cheering: this.time < this.cheerUntil, still: false,
+    })
+  }
+
   // Props and particles for whatever is happening now.
   private direct(dt: number): void {
     this.actionTime += dt
@@ -886,7 +959,10 @@ export class GameStage {
       height: Math.max(120, height - this.insets.top - this.insets.bottom),
     }
     this.orbit = MathUtils.damp(this.orbit, this.orbitTarget, 6, dt)
-    const wanted = this.round
+    const isSong = this.round instanceof SongRound
+    const wanted = isSong
+      ? { width: 4.8, height: 4.4 }
+      : this.round
       ? { width: 5.3, height: 5.6 }
       : this.mode === 'adopt' ? { width: 3.0, height: 3.5 }
       : this.isOverview ? { width: 6.6, height: 7.6 } 
@@ -895,7 +971,7 @@ export class GameStage {
     const perUnit = 2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2))
     const distanceNow = Math.max((wanted.height * height) / free.height, (wanted.width * height) / free.width) / perUnit
     // Changing shots glides; everything else follows the window at once.
-    const shot = this.round ? 'round' : this.mode === 'home' && this.isOverview ? 'overview' : this.mode === 'home' && this.mates.count > 0 ? 'company' : this.mode
+    const shot = isSong ? 'song' : this.round ? 'round' : this.mode === 'home' && this.isOverview ? 'overview' : this.mode === 'home' && this.mates.count > 0 ? 'company' : this.mode
     if (shot !== this.shot) {
       this.shotBlend = this.shot && shot !== 'adopt' && this.shot !== 'adopt' ? 0 : 1
       this.shotFrom = { distance: this.distance, y: this.targetY }
@@ -905,7 +981,9 @@ export class GameStage {
     const glide = MathUtils.smoothstep(this.shotBlend, 0, 1)
     const distance = MathUtils.lerp(this.shotFrom.distance, distanceNow, glide)
     this.distance = distance
-    const target = this.round
+    const target = isSong
+      ? new Vector3(0, 1.45, ROUND_Z)
+      : this.round
       ? new Vector3(0, 2.35, ROUND_Z)
       : this.mode === 'adopt'
       ? new Vector3(0, 1.12, 0)

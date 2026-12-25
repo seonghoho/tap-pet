@@ -38,6 +38,9 @@ describe('share link', () => {
 
     expect(url.searchParams.get('challenge')).toBe('r42.300')
     expect(readChallenge(url.search)).toMatchObject({ game: 'rope', seed: 42, score: 300 })
+    const song = new URL(buildChallengeUrl('https://tap-pet.seonghoho.com', 'cat', { game: 'song', seed: 42, score: 300, name: 'x' }))
+    expect(readChallenge(song.search)).toMatchObject({ game: 'song', seed: 42, score: 300 })
+    expect(readChallenge('?challenge=s42.976')).toBeNull()
     expect(readChallenge('?ref=share&challenge=r42.99999')).toBeNull()
   })
 

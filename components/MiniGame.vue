@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { GAME_IDS, type GameId, type RoundEvent, type RoundView, createSeed } from '~/game/round'
+import { SINGERS, SONG_LIVES } from '~/game/copySong'
 import { LIVES } from '~/game/jumpRope'
 import type { PetOutfitId, PetSpecies } from '~/types/pet'
 import type { Challenge } from '~/utils/shareLink'
@@ -11,11 +12,13 @@ export type RoundWorld = {
   startRound: (game: GameId, seed: number, onRound: (event: RoundEvent, round: RoundView) => void) => void
   stopRound: () => void
   jump: () => void
+  sing: (singer: number) => void
   steerByKey: (direction: -1 | 0 | 1) => void
   cheer: () => void
 }
 
-const GAME_PICTURES: Record<GameId, string> = { snack: '/ui/feed.webp', rope: '/ui/rope.webp' }
+const GAME_PICTURES: Record<GameId, string> = { snack: '/ui/feed.webp', rope: '/ui/rope.webp', song: '/ui/song.webp' }
+const GAME_LIVES: Record<GameId, number | null> = { snack: null, rope: LIVES, song: SONG_LIVES }
 
 const props = defineProps<{
   world: RoundWorld
@@ -48,6 +51,8 @@ const combo = ref(0)
 const left = ref(1)
 const lives = ref<number | null>(null)
 const countdown = ref('')
+// Whose turn it is in the copying game.
+const cue = ref<'listen' | 'turn' | null>(null)
 const pop = ref<{ id: number, text: string, kind: PopKind } | null>(null)
 const outcome = ref<RoundOutcome | null>(null)
 type PopKind = 'catch' | 'perfect' | 'gold' | 'storm'
@@ -88,12 +93,13 @@ function start(source: 'home' | 'challenge' | 'again'): void {
   score.value = 0
   combo.value = 0
   left.value = 1
-  lives.value = game.value === 'rope' ? LIVES : null
+  lives.value = GAME_LIVES[game.value]
   outcome.value = null
   pop.value = null
   phase.value = 'play'
   trackEvent('game_started', { game: game.value, source })
-  setTune('round')
+  // The song to remember needs the quiet.
+  setTune(game.value === 'song' ? null : 'round')
   props.world.startRound(game.value, seed.value, onRound)
   // The bar only needs to be roughly right; the 3D scene keeps the real time.
   clock = setInterval(() => {
@@ -112,14 +118,20 @@ function onRound(event: RoundEvent, round: RoundView): void {
   } else if (event.type === 'go') {
     countdown.value = ''
     playSound('go')
-  } else if (event.type === 'catch' || event.type === 'gold') {
+  } else if (event.type === 'listen' || event.type === 'turn') {
+    cue.value = event.type
+    if (event.type === 'turn') playSound('turn')
+  } else if (event.type === 'sing' || event.type === 'note') playSound('note', event.singer)
+  else if (event.type === 'catch' || event.type === 'gold') {
     showPop(`+${event.points}`, event.type)
+    if (game.value === 'song') cue.value = null
     playSound(event.type, event.combo - 1)
   } else if (event.type === 'perfect') {
     showPop(`${copy.value.perfect} +${event.points}`, 'perfect')
     playSound('catch', event.combo - 1)
   } else if (event.type === 'jump') playSound('jump')
   else if (event.type === 'storm' || event.type === 'trip') {
+    cue.value = null
     showPop(copy.value.ouch, 'storm')
     playSound('storm')
   } else if (event.type === 'miss') playSound('miss')
@@ -148,6 +160,7 @@ function endRound(): void {
   clock = null
   live = null
   countdown.value = ''
+  cue.value = null
   held.clear()
   props.world.stopRound()
   setTune('island')
@@ -176,6 +189,11 @@ async function pick(): Promise<void> {
 function onKeyDown(event: KeyboardEvent): void {
   if (event.key === 'Escape') {
     emit('close')
+    return
+  }
+  if (game.value === 'song') {
+    const singer = Number(event.key) - 1
+    if (phase.value === 'play' && !event.repeat && singer >= 0 && singer < SINGERS) props.world.sing(singer)
     return
   }
   if (game.value === 'rope') {
@@ -229,7 +247,7 @@ const points = (value: number) => copy.value.points.replace('{score}', String(va
         <strong class="snack__score" data-testid="score">{{ score }}</strong>
         <span class="snack__clock" :class="{ 'snack__clock--low': isLow }"><i :style="{ width: `${left * 100}%` }" /></span>
         <span v-if="lives !== null" class="snack__lives" role="img" :aria-label="copy.lives.replace('{count}', String(lives))">
-          <img v-for="i in LIVES" :key="i" src="/ui/heart.webp" alt="" :class="{ 'is-spent': i > lives }">
+          <img v-for="i in GAME_LIVES[game] ?? 0" :key="i" src="/ui/heart.webp" alt="" :class="{ 'is-spent': i > lives }">
         </span>
         <span v-if="rival !== null" class="snack__rival" :class="{ 'snack__rival--beaten': isAhead }">
           {{ isAhead ? copy.ahead : copy.target.replace('{name}', rivalName).replace('{score}', String(rival)) }}
@@ -237,6 +255,7 @@ const points = (value: number) => copy.value.points.replace('{score}', String(va
         <span v-if="combo > 2" :key="combo" class="snack__combo">{{ copy.combo.replace('{count}', String(combo)) }}</span>
       </div>
       <strong v-if="countdown" :key="countdown" class="snack__count" role="status">{{ countdown }}</strong>
+      <p v-if="cue" :key="cue" class="snack__cue" :class="`snack__cue--${cue}`" role="status">{{ copy[cue] }}</p>
       <strong v-if="pop" :key="pop.id" class="snack__pop" :class="`snack__pop--${pop.kind}`" aria-hidden="true">{{ pop.text }}</strong>
     </template>
 

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { seedPet } from './seed'
+import { planTune } from '../game/copySong'
 
 async function adopt(page: Page): Promise<void> {
   await page.goto('/')
@@ -646,4 +647,38 @@ test('a photo of the island is kept in the album until it is deleted', async ({ 
   await photo.getByRole('button', { name: '사진 지우기' }).click()
   await expect(photo).toHaveCount(0)
   await expect(page.getByRole('button', { name: /에 찍은 사진 보기/ })).toHaveCount(0)
+})
+
+test('the copying game listens to the answer and keeps its own record', async ({ page }) => {
+  test.setTimeout(120_000)
+  await seedPet(page, { friends: [{ species: 'cat', name: '나비' }] })
+  await page.addInitScript(() => localStorage.setItem('tab-pet:snack-catch', JSON.stringify({ best: 310 })))
+  await page.goto('/?ref=share&pet=cat&challenge=s42.900#by=%EB%AA%BD%EC%9D%B4')
+  const card = page.getByRole('dialog', { name: '순서 외우기' })
+  await expect(card).toContainText('순서 외우기 900점', { timeout: 20_000 })
+  await page.locator('.snack__main').click()
+  await expect(page.getByRole('img', { name: '남은 기회 3' })).toBeVisible()
+
+  // The first song of seed 42, once with the keys and once by tapping the singers.
+  const tune = planTune(42)
+  await expect(page.getByText('따라 눌러요!')).toBeVisible({ timeout: 30_000 })
+  for (const singer of tune.slice(0, 3)) await page.keyboard.press(String(singer + 1))
+  await expect(page.getByTestId('score')).toHaveText('30')
+  await expect(page.getByText('잘 들어봐요')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('따라 눌러요!')).toBeVisible({ timeout: 30_000 })
+  const { width, height } = page.viewportSize()!
+  // How far apart the singers are depends on whichever side of the screen is the tight one.
+  const gap = 1.14 * Math.min(width / 4.8, (height - 80) / 4.4)
+  for (const singer of tune.slice(0, 4)) await page.locator('.world__canvas').dispatchEvent('pointerdown', { clientX: width / 2 + (singer - 1.5) * gap, clientY: height / 2 })
+  await expect(page.getByTestId('score')).toHaveText('75')
+
+  // Then three wrong answers.
+  const result = page.getByTestId('final-score')
+  while (!(await result.isVisible())) {
+    await page.keyboard.press(String(((tune[0]! + 1) % 4) + 1))
+    await page.waitForTimeout(300)
+  }
+  await expect(result).toHaveText('75점')
+  const record = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:snack-catch')!))
+  expect(record).toMatchObject({ best: 310, songBest: 75, last: 'song' })
 })
