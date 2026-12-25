@@ -16,9 +16,9 @@ export type ShareCardInput = {
   link?: string
 }
 
-const INK = '#4b2f4f'
-const FONT = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif'
-const DISPLAY = `"Bagel Fat One", "Mochiy Pop One", ${FONT}`
+export const INK = '#4b2f4f'
+export const FONT = '"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif'
+export const DISPLAY = `"Bagel Fat One", "Mochiy Pop One", ${FONT}`
 
 export type ShareCardFormat = 'video' | 'photo'
 export type ShareResult = 'shared' | 'downloaded' | 'cancelled'
@@ -135,7 +135,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
-function roundRect(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
+export function roundRect(context: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
   context.beginPath()
   context.moveTo(x + radius, y)
   context.arcTo(x + width, y, x + width, y + height, radius)

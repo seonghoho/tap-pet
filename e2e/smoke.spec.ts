@@ -615,3 +615,35 @@ test('a special day is kept in the album, with its date', async ({ page }) => {
   const streak = album.getByRole('listitem').filter({ hasText: '7일 연속 함께한 날' })
   await expect(streak.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/)
 })
+
+test('a photo of the island is kept in the album until it is deleted', async ({ page }) => {
+  test.setTimeout(90_000)
+  await seedPet(page, { friends: [{ species: 'cat', name: '나비' }] })
+  await page.goto('/')
+  await expect(page.locator('.world--live')).toBeVisible({ timeout: 30_000 })
+  const openAlbum = async () => {
+    await page.getByRole('button', { name: '성장', exact: true }).click()
+    await page.getByRole('button', { name: '추억' }).click()
+  }
+  await openAlbum()
+  await page.getByRole('button', { name: '섬 사진 찍기' }).click()
+  await page.getByRole('button', { name: '섬 전체' }).click()
+  await page.getByRole('button', { name: '찍기', exact: true }).click()
+  const photo = page.getByRole('dialog', { name: '섬 사진' })
+  await expect(photo).toContainText('추억 앨범에 간직했어요', { timeout: 20_000 })
+  const saved = page.waitForEvent('download')
+  await photo.getByRole('button', { name: '저장하기' }).click()
+  expect((await saved).suggestedFilename()).toBe('tab-pet-photo.jpg')
+  // Escape puts the photograph away, not the camera.
+  await page.keyboard.press('Escape')
+  await expect(photo).toHaveCount(0)
+  await page.getByRole('button', { name: '사진 그만 찍기' }).click()
+
+  await page.reload()
+  await openAlbum()
+  await page.getByRole('button', { name: /에 찍은 사진 보기/ }).click()
+  await photo.getByRole('button', { name: '사진 지우기' }).click()
+  await photo.getByRole('button', { name: '사진 지우기' }).click()
+  await expect(photo).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /에 찍은 사진 보기/ })).toHaveCount(0)
+})

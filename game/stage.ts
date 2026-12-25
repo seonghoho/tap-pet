@@ -17,6 +17,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { type Frame, PHOTO_WIDTH } from '~/utils/islandPhoto'
 import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { Particles, createBall, createPillow, createRainCloud, createSnack, createStar, createStormCloud } from './effects'
 import { furClock, thinFur } from './fur'
@@ -615,6 +616,35 @@ export class GameStage {
     // The sun stands still and friends move gently: phones redraw shadows every other frame.
     if (this.drawn % (this.renderer.shadowMap.autoUpdate ? 1 : this.step >= LIGHTER.length ? 3 : 2) === 0) this.renderer.shadowMap.needsUpdate = true
     this.renderer.render(this.scene, this.camera)
+  }
+
+  // Just what the frame shows, in CSS pixels, drawn afresh and larger than the screen has it.
+  takePhoto(frame: Frame): HTMLCanvasElement {
+    const width = this.quality === 'low' ? PHOTO_WIDTH * 0.6 : PHOTO_WIDTH
+    const photo = document.createElement('canvas')
+    photo.width = Math.round(width)
+    photo.height = Math.round((width * frame.height) / frame.width)
+    const ratio = this.renderer.getPixelRatio()
+    const { view } = this.camera
+    this.renderer.setPixelRatio(1)
+    this.renderer.setSize(photo.width, photo.height, false)
+    this.camera.setViewOffset(
+      this.canvas.clientWidth,
+      this.canvas.clientHeight,
+      (view?.offsetX ?? 0) + frame.x,
+      (view?.offsetY ?? 0) + frame.y,
+      frame.width,
+      frame.height,
+    )
+    this.renderer.shadowMap.needsUpdate = true
+    this.renderer.render(this.scene, this.camera)
+    photo.getContext('2d')!.drawImage(this.canvas, 0, 0)
+    // Back to the screen before anyone sees the difference.
+    this.renderer.setPixelRatio(ratio)
+    this.resize()
+    this.tick(0)
+
+    return photo
   }
 
   private isResting(): boolean {

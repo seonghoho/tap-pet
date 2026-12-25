@@ -230,6 +230,7 @@ defineExpose({
   startRound: (...input: Parameters<GameStage['startRound']>) => stage?.startRound(...input),
   stopRound: () => stage?.stopRound(),
   jump: () => stage?.jump(),
+  takePhoto: (...input: Parameters<GameStage['takePhoto']>) => stage?.takePhoto(...input) ?? null,
   steerByKey: (direction: -1 | 0 | 1) => stage?.steerByKey(direction),
 })
 </script>

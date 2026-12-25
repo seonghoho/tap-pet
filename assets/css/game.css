@@ -2442,6 +2442,140 @@ textarea:focus {
   filter: brightness(0) invert(1);
 }
 
+.album__camera svg,
+.camera__shutter svg {
+  fill: none;
+  height: 24px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+  width: 24px;
+}
+
+.album__photo {
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(60 30 70 / 0.2);
+  overflow: hidden;
+}
+
+.album__photo img,
+.photo-print {
+  display: block;
+  width: 100%;
+}
+
+.album__note {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  word-break: keep-all;
+}
+
+.photo-print {
+  border: 2px solid var(--line);
+  border-radius: 14px;
+}
+
+.photo-sheet__choice {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.photo-sheet__remove {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+}
+
+/* The camera --------------------------------------------------------------- */
+
+.camera {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+}
+
+.camera button,
+.camera dialog {
+  pointer-events: auto;
+}
+
+.camera__close {
+  position: absolute;
+  right: 16px;
+  top: calc(16px + env(safe-area-inset-top));
+}
+
+/* Everything outside the picture is dimmed. */
+.camera__frame {
+  border: 3px solid #fffdf8;
+  border-radius: 18px;
+  box-shadow: 0 0 0 200vmax rgb(50 28 70 / 0.5);
+  overflow: visible;
+  position: absolute;
+  z-index: -1;
+}
+
+.camera__flash {
+  animation: camera-flash 0.5s ease-out forwards;
+  background: #fff;
+  border-radius: 15px;
+  inset: 0;
+  position: absolute;
+}
+
+@keyframes camera-flash {
+  from { opacity: 0.95; }
+  to { opacity: 0; }
+}
+
+.camera__hint {
+  color: #fffdf8;
+  font-weight: 700;
+  left: 16px;
+  line-height: 48px;
+  position: absolute;
+  right: 80px;
+  top: calc(16px + env(safe-area-inset-top));
+}
+
+.camera__buttons {
+  align-items: center;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr auto 1fr;
+  left: 50%;
+  position: absolute;
+  translate: -50%;
+  width: min(420px, calc(100% - 32px));
+}
+
+.camera__shutter {
+  background: var(--sun);
+  border: 5px solid #fffdf8;
+  border-radius: 50%;
+  box-shadow: var(--lift);
+  color: #4b2f4f;
+  display: grid;
+  height: 84px;
+  place-items: center;
+  width: 84px;
+}
+
+.camera__shutter svg {
+  height: 36px;
+  width: 36px;
+}
+
+.camera__shutter:active {
+  scale: 0.94;
+}
+
 .celebration__album {
   color: var(--ink-soft);
   font-size: 14px;
