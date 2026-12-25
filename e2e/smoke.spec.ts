@@ -747,3 +747,23 @@ test('the tab says what this is to newcomers, and never gives a work tab away', 
   await page.waitForTimeout(1000)
   expect(await page.evaluate(() => [...(window as unknown as { titles: Set<string> }).titles])).toEqual(['프로젝트 대시보드'])
 })
+
+test('feedback can be written in the settings and taken along without a mail app', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await seedPet(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: '설정', exact: true }).click()
+  const card = page.locator('.feedback')
+  await expect(card.getByRole('button', { name: '메일로 보내기' })).toBeDisabled()
+  await card.getByRole('textbox').fill('줄넘기가 너무 빨라요')
+  await card.getByRole('button', { name: '글 복사하기' }).click()
+  await expect(card.getByRole('status')).toContainText('@')
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied).toMatch(/^줄넘기가 너무 빨라요\s+\(\d+×\d+, ko, /)
+  expect(copied).not.toContain('콩이')
+
+  // Where no mail app answers, the card says what to do instead and the words stay.
+  await card.getByRole('button', { name: '메일로 보내기' }).click()
+  await expect(card.getByRole('status')).toContainText('글 복사하기')
+  await expect(card.getByRole('textbox')).toHaveValue('줄넘기가 너무 빨라요')
+})

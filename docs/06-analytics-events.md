@@ -82,4 +82,5 @@
 | `purchase_failed` | `code` | 결제 실패 또는 승인 실패 (사용자 취소 제외) |
 | `purchase_restored` | `ok` | 주문번호로 구매 복원 시도 |
 | `outfit_changed` | `outfit` | 옷 입히기 변경 |
+| `feedback_sent` | `way` (`mail`/`link`/`copy`) | 설정의 의견 보내기를 누름. 쓴 글은 보내지 않음 |
 | `speed_measured` | `moment` (`start`/`later`), `fps`, `slow_ms`, `device` (`phone`/`computer`), `quality`, `lighter`, `mates` | 섬을 10초 동안 그린 속도. 한 번 열 때 많아야 두 번: 5초가 지난 뒤(`start`)와 3분이 지난 뒤(`later`). `slow_ms`는 느린 5% 장면의 길이, `lighter`는 자동으로 가벼워진 단계(0~3), `mates`는 곁에 쉬는 친구 수. 그래픽카드 이름은 보내지 않음 |
