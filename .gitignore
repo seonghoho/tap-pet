@@ -17,3 +17,4 @@ playwright/.cache/
 !.env.example
 extension/dist
 extension/release
+/promo

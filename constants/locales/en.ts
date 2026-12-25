@@ -2,6 +2,8 @@
 export const en = {
   app: {
     name: 'Tab Pet',
+    // The tab's title, and the one search results show, before anyone lives here.
+    title: 'Tab Pet · A tiny friend living in your tab',
     reset: 'Start over',
     loading: 'Loading',
     restoring: 'Bringing your friend back',

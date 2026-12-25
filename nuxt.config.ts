@@ -1,3 +1,5 @@
+import { DISGUISE_TITLES } from './constants/titles'
+
 // Absolute origin for share previews (e.g. https://tabpet.app). Crawlers need absolute og:image URLs.
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '')
 // Pictures for link previews need a full address even when the one above is not set. A preview
@@ -14,12 +16,16 @@ const fonts = [
   'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css',
 ]
 
+const disguises = Object.fromEntries(DISGUISE_TITLES.map(({ id, values }) => [id, values]))
+
 // Runs before the app arrives. Fonts are added by script so a slow font host cannot hold back
-// the first picture, and the loading screen already shows whoever lives here.
+// the first picture, the loading screen already shows whoever lives here, and a tab that
+// passes for work does so from the start.
 const firstPaint = `(function(d){
 ${JSON.stringify(fonts)}.forEach(function(h){var l=d.createElement('link');l.rel='stylesheet';l.href=h;d.head.appendChild(l)});
 var s=(/[?&]pet=(cat|dog|hedgehog|rabbit|penguin|hamster)(&|$)/.exec(location.search)||[])[1]||'cat';
-try{var p=JSON.parse(localStorage.getItem('tab-pet:state')).species;if(/^(cat|dog|hedgehog|rabbit|penguin|hamster)$/.test(p))s=p}catch(e){}
+try{var p=JSON.parse(localStorage.getItem('tab-pet:state')),o=p.settings||{};if(/^(cat|dog|hedgehog|rabbit|penguin|hamster)$/.test(p.species))s=p.species;
+if(o.titleMode!=='status'){var t=${JSON.stringify(disguises)},n=t[o.disguiseTitleId]||t['project-dashboard'];d.title=(o.customDisguiseTitle||'').trim()||n[localStorage.getItem('tab-pet:locale')]||n[navigator.language.slice(0,2)]||n.en}}catch(e){}
 d.documentElement.style.setProperty('--friend','url(/pets/'+s+'.webp)')
 })(document)`
 

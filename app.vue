@@ -303,8 +303,14 @@ const menu = computed(() => [
 const isHudHidden = computed(() => Boolean(celebration.value) || isPlaying.value || Boolean(photoView.value))
 const activeMenu = computed(() => menu.value.find((item) => item.id === sheet.value) ?? null)
 
+// Until the saved friend is read, the tab keeps the title it was given while loading (nuxt.config.ts).
+const tabTitle = computed(() => {
+  if (currentPet.value) return tabPresentation.value.title
+
+  return import.meta.client && !pet.isReady.value ? document.title : messages.value.app.title
+})
 useTabTitle({
-  title: computed(() => tabPresentation.value.title),
+  title: tabTitle,
   animationEnabled: computed(() => effectiveSettings.value.titleAnimationEnabled),
   isDocumentVisible,
 })

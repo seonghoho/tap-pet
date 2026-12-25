@@ -2,6 +2,8 @@
 export const ko = {
   app: {
     name: 'Tab Pet',
+    // The tab's title, and the one search results show, before anyone lives here.
+    title: 'Tab Pet · 탭 한 칸에 사는 작은 친구',
     reset: '다시 시작',
     loading: '불러오는 중',
     restoring: '친구를 데려오는 중이에요',

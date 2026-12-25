@@ -33,6 +33,8 @@ npm run build
 - [ ] Sentry에 테스트 오류가 잡히는지 (브라우저 콘솔에서 `setTimeout(() => { throw new Error('sentry check') })`)
 - [ ] 휴대폰에서 친구 카드 공유 창이 뜨는지
 
+소개 영상과 그림, 올릴 글은 `docs/12-introduction.md`에 있다.
+
 ## 4. 결제 (토스페이먼츠)
 
 흐름: 상점에서 구매 → 토스 결제창 → `/?purchase=success`로 복귀 → 서버가 `POST /v1/payments/confirm`로 승인 → 서명된 구매 기록을 브라우저에 저장.
