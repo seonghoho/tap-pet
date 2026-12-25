@@ -63,6 +63,19 @@ export const CLAY_ICONS: Record<string, () => Group> = {
 
     return group(coin)
   },
+  // A bead jump rope, hung up by its handles.
+  rope() {
+    const beads = Array.from({ length: 15 }, (_, i) => {
+      const angle = Math.PI * (i / 14)
+      const bead = clay(['#ff6f91', '#fff6ec', '#ffd23f', '#fff6ec'][i % 4]!, [{ at: [Math.cos(angle) * 0.4, 0.12 - Math.sin(angle) * 0.62, 0], r: 0.082 }], [], 0.02)
+
+      return bead
+    })
+
+    return group(...beads, ...[1, -1].map((side) => clay('#5cc6ff', [
+      { at: [side * 0.41, 0.2, 0], r: 0.105, to: [side * 0.47, 0.55, 0], r2: 0.125 },
+    ], [{ at: [side * 0.44, 0.36, 0], r: [0.2, 0.045, 0.2], color: '#ffffff', soft: 0.015 }])))
+  },
   star() {
     const star = createStar()
     star.scale.setScalar(1.75)

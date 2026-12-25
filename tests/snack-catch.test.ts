@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LANE, LEAD_SECONDS, ROUND_SECONDS, SnackRound, type RoundEvent, perfectScore, planRound } from '~/game/snackCatch'
+import { LEAD_SECONDS, type RoundEvent } from '~/game/round'
+import { LANE, ROUND_SECONDS, SnackRound, perfectScore, planRound } from '~/game/snackCatch'
 
 // Runs to whichever snack lands next, and steps aside for storm clouds.
 function play(seed: number, frame = 1 / 60, lazy = false): { round: SnackRound, events: RoundEvent[] } {

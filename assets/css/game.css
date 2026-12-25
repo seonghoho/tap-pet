@@ -1838,7 +1838,7 @@ textarea:focus {
   }
 }
 
-/* Snack catching ----------------------------------------------------------- */
+/* Mini games --------------------------------------------------------------- */
 
 .rail__item--game {
   background: var(--berry);
@@ -1951,6 +1951,55 @@ textarea:focus {
   color: #fff;
 }
 
+.snack__lives {
+  display: flex;
+  gap: 3px;
+}
+
+.snack__lives img {
+  height: 30px;
+  transition: opacity 0.2s, scale 0.2s;
+  width: 30px;
+}
+
+.snack__lives .is-spent {
+  filter: grayscale(1);
+  opacity: 0.35;
+  scale: 0.8;
+}
+
+.snack__games {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+.snack__game {
+  background: rgb(75 47 79 / 0.06);
+  border: 3px solid transparent;
+  border-radius: 24px;
+  display: grid;
+  justify-items: center;
+  line-height: 1.25;
+  padding: 8px 6px 10px;
+}
+
+.snack__game[aria-pressed="true"] {
+  background: var(--paper);
+  border-color: var(--berry);
+}
+
+.snack__game img {
+  height: 64px;
+  width: 64px;
+}
+
+.snack__game small {
+  font-weight: 700;
+  opacity: 0.75;
+}
+
 .snack__count,
 .snack__pop {
   color: #fff;
@@ -1979,6 +2028,11 @@ textarea:focus {
   font-size: 52px;
 }
 
+.snack__pop--perfect {
+  color: #aef2c0;
+  font-size: 40px;
+}
+
 .snack__pop--storm {
   color: #c9d4ff;
 }
@@ -2001,11 +2055,21 @@ textarea:focus {
   width: min(400px, 100vw - 32px);
 }
 
+.snack__card--plain {
+  padding-top: 22px;
+}
+
 .snack__big {
   color: var(--berry);
   font-family: var(--display);
   font-size: 46px;
   line-height: 1.1;
+}
+
+.snack__next {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
 }
 
 .snack__main {

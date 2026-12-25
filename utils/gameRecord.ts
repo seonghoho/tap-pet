@@ -1,12 +1,14 @@
 import { ROUND_COINS_MAX } from '~/constants/island'
+import { type GameId, isGameId } from '~/game/round'
 import { getLocalDateKey } from '~/utils/petDailyGoal'
 
-// The player's snack-catching record. Kept apart from the pet, so a new friend does not
+// The player's mini-game records. Kept apart from the pet, so a new friend does not
 // wipe a hard-won best score.
-export type GameRecord = { best: number, dateKey: string, rewarded: number }
+// `best` is snack catching, from when that was the only game.
+export type GameRecord = { best: number, ropeBest: number, last: GameId, dateKey: string, rewarded: number }
 
 export const GAME_RECORD_KEY = 'tab-pet:snack-catch'
-// Play as often as you like; only the first rounds of the day also help the pet grow.
+// Play as often as you like; only the first rounds of the day, of any game, also help the pet grow.
 export const REWARDED_ROUNDS_PER_DAY = 3
 const MAX_ROUND_EXP = 15
 const ROUND_AFFINITY_EXP = 4
@@ -17,12 +19,18 @@ export function normalizeGameRecord(value: unknown, now = Date.now()): GameRecor
 
   return {
     best: wholeNumber(raw.best),
+    ropeBest: wholeNumber(raw.ropeBest),
+    last: isGameId(raw.last) ? raw.last : 'snack',
     dateKey: today,
     rewarded: raw.dateKey === today ? wholeNumber(raw.rewarded) : 0,
   }
 }
 
-export function recordRound(record: GameRecord, score: number, now = Date.now()): {
+export function bestOf(record: GameRecord, game: GameId): number {
+  return game === 'rope' ? record.ropeBest : record.best
+}
+
+export function recordRound(record: GameRecord, game: GameId, score: number, now = Date.now()): {
   record: GameRecord
   isBest: boolean
   exp: number
@@ -30,11 +38,13 @@ export function recordRound(record: GameRecord, score: number, now = Date.now())
   coins: number
 } {
   const current = normalizeGameRecord(record, now)
+  const before = bestOf(current, game)
+  const best = Math.max(before, score)
   const isRewarded = score > 0 && current.rewarded < REWARDED_ROUNDS_PER_DAY
 
   return {
-    record: { ...current, best: Math.max(current.best, score), rewarded: current.rewarded + (isRewarded ? 1 : 0) },
-    isBest: score > current.best,
+    record: { ...current, ...(game === 'rope' ? { ropeBest: best } : { best }), last: game, rewarded: current.rewarded + (isRewarded ? 1 : 0) },
+    isBest: score > before,
     exp: isRewarded ? Math.min(MAX_ROUND_EXP, Math.max(3, Math.round(score / 30))) : 0,
     affinityExp: isRewarded ? ROUND_AFFINITY_EXP : 0,
     coins: isRewarded ? Math.min(ROUND_COINS_MAX, Math.max(5, Math.round(score / 12))) : 0,

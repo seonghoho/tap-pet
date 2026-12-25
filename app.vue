@@ -12,11 +12,12 @@ import { pickVoiceLine } from '~/utils/petVoice'
 import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
 import { SEASON_STAMPS } from '~/constants/seasons'
-import { GAME_RECORD_KEY, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
+import type { GameId } from '~/game/round'
+import { GAME_RECORD_KEY, bestOf, normalizeGameRecord, recordRound } from '~/utils/gameRecord'
 import { type Challenge, type IslandView, readChallenge, readInviteSpecies, readIsland, readLinkPath, takeChallengerName, withoutChallenge } from '~/utils/shareLink'
 import type { CareNotificationContent } from '~/composables/useCareNotifications'
 import type { Celebration } from '~/components/CelebrationCard.vue'
-import type { RoundOutcome, RoundWorld } from '~/components/SnackGame.vue'
+import type { RoundOutcome, RoundWorld } from '~/components/MiniGame.vue'
 
 // Streak days worth a celebration card.
 const STREAK_MILESTONES = new Set([3, 7, 14, 30, 50, 100])
@@ -577,8 +578,8 @@ function closeGame(): void {
   afterGame = null
 }
 
-function settleRound(score: number): RoundOutcome {
-  const result = recordRound(gameRecord.value, score)
+function settleRound(game: GameId, score: number): RoundOutcome {
+  const result = recordRound(gameRecord.value, game, score)
   gameRecord.value = result.record
   try {
     localStorage.setItem(GAME_RECORD_KEY, JSON.stringify(result.record))
@@ -588,7 +589,7 @@ function settleRound(score: number): RoundOutcome {
   const { isBest, exp, affinityExp, coins } = result
   pet.finishMiniGame(score, { exp, affinityExp, coins })
 
-  return { best: result.record.best, isBest, exp, affinityExp, coins }
+  return { best: bestOf(result.record, game), isBest, exp, affinityExp, coins }
 }
 
 function openSheet(id: SheetId | null): void {
@@ -845,7 +846,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           </GameSheet>
         </Transition>
 
-        <SnackGame
+        <MiniGame
           v-if="isPlaying && world"
           :world="world"
           :species="currentPet.species"
@@ -853,7 +854,8 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :level="currentPet.growth.level"
           :streak-days="pet.streakInfo.value?.current ?? 0"
           :outfit="ownedOutfit"
-          :best="gameRecord.best"
+          :bests="{ snack: gameRecord.best, rope: gameRecord.ropeBest }"
+          :last="gameRecord.last"
           :challenge="challenge"
           :settle="settleRound"
           @running="isRoundRunning = $event"

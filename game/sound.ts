@@ -3,7 +3,7 @@
 
 export type Sound =
   | 'tap' | 'pet' | 'feed' | 'play' | 'sleep' | 'wash'
-  | 'count' | 'go' | 'catch' | 'gold' | 'miss' | 'storm' | 'finish' | 'cheer'
+  | 'count' | 'go' | 'jump' | 'catch' | 'gold' | 'miss' | 'storm' | 'finish' | 'cheer'
 export type Tune = 'island' | 'round'
 
 const TUNES: Record<Tune, { beat: number, chords: number[][], melody: (number | null)[], drums: boolean }> = {
@@ -67,6 +67,7 @@ export class SoundBox {
     else if (sound === 'wash') for (let i = 0; i < 8; i += 1) this.blip(420 + ((i * 137) % 480), 900 + ((i * 211) % 500), now + i * 0.12, 0.07, 0.16)
     else if (sound === 'count') this.bell(this.out, 12, now, 0.25, 0.35)
     else if (sound === 'go') notes([19, 24], 0.07, 0.5, 0.35)
+    else if (sound === 'jump') this.blip(330, 620, now, 0.12, 0.14)
     else if (sound === 'catch') {
       this.bell(this.out, 12 + [0, 2, 4, 7, 9][lift % 5]! + Math.floor(lift / 5) * 12, now, 0.3, 0.32)
       this.puff(now, 0.05, 1800, 0.22)

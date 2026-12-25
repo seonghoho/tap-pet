@@ -1,4 +1,5 @@
-import { perfectScore } from '~/game/snackCatch'
+import { bestPossible } from '~/game/games'
+import type { GameId } from '~/game/round'
 import { DECOR_SLOTS } from '~/constants/island'
 import type { PetIsland, PetOutfitId, PetSpecies } from '~/types/pet'
 import { getDecor } from '~/utils/petIsland'
@@ -50,13 +51,14 @@ export function readInviteSpecies(search: string): PetSpecies | null {
   return isPetSpecies(species) ? species : null
 }
 
-export type Challenge = { seed: number, score: number, name: string }
+export type Challenge = { game: GameId, seed: number, score: number, name: string }
 
-// A dare: the link carries the round's seed, so the friend catches the very same snacks.
+// A dare: the link carries the round's seed, so the friend plays the very same one.
+// Links without a letter are from when snack catching was the only game.
 export function buildChallengeUrl(origin: string, species: PetSpecies, challenge: Challenge): string {
   const url = new URL(buildShareUrl(origin, species, 'dare'))
   url.searchParams.set('utm_source', 'challenge')
-  url.searchParams.set('challenge', `${challenge.seed}.${challenge.score}`)
+  url.searchParams.set('challenge', `${challenge.game === 'rope' ? 'r' : ''}${challenge.seed}.${challenge.score}`)
   // After the #, so the pet's name is never sent to a server with the page request.
   url.hash = new URLSearchParams({ by: challenge.name }).toString()
 
@@ -67,12 +69,14 @@ export function buildChallengeUrl(origin: string, species: PetSpecies, challenge
 export function readChallenge(search: string, name = ''): Challenge | null {
   const params = new URLSearchParams(search)
   if (params.get('ref') !== SHARE_REF) return null
-  const match = /^(\d{1,6})\.(\d{1,5})$/.exec(params.get('challenge') ?? '')
+  const match = /^(r?)(\d{1,6})\.(\d{1,5})$/.exec(params.get('challenge') ?? '')
   if (!match) return null
-  const seed = Number(match[1])
-  const score = Number(match[2])
-  if (seed < 1 || score < 1 || score > perfectScore(seed)) return null
-  return { seed, score, name: cleanName(name) }
+  const game: GameId = match[1] ? 'rope' : 'snack'
+  const seed = Number(match[2])
+  const score = Number(match[3])
+  if (seed < 1 || score < 1 || score > bestPossible(game, seed)) return null
+  
+  return { game, seed, score, name: cleanName(name) }
 }
 
 function cleanName(name: string): string {

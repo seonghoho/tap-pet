@@ -160,7 +160,7 @@ function followBubble(): void {
 
 function down(event: PointerEvent): void {
   if (stage?.isPlaying) {
-    stage.steer(event.clientX)
+    stage.touch(event.clientX)
     return
   }
   canvas.value?.setPointerCapture(event.pointerId)
@@ -198,6 +198,7 @@ defineExpose({
   celebrateCare: () => stage?.celebrateCare(),
   startRound: (...input: Parameters<GameStage['startRound']>) => stage?.startRound(...input),
   stopRound: () => stage?.stopRound(),
+  jump: () => stage?.jump(),
   steerByKey: (direction: -1 | 0 | 1) => stage?.steerByKey(direction),
 })
 </script>

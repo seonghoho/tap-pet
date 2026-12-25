@@ -22,7 +22,11 @@ import { Particles, createBall, createPillow, createRainCloud, createSnack, crea
 import { furClock, thinFur } from './fur'
 import { HAT_HEIGHT } from './outfits'
 import { PetModel, type Quality, sculptFriend } from './pet'
-import { type DropKind, type RoundEvent, LANE, SnackRound } from './snackCatch'
+import { type AnyRound, createRound } from './games'
+import { RopeRound } from './jumpRope'
+import { RopeShow } from './ropeShow'
+import type { GameId, RoundEvent } from './round'
+import { type DropKind, LANE, SnackRound } from './snackCatch'
 import { SPECIES } from './species'
 import { World, createPodium, groundHeight } from './world'
 
@@ -32,7 +36,7 @@ export type Insets = { top: number, right: number, bottom: number, left: number 
 const DAY = { top: '#7ccbff', middle: '#c4ebff', bottom: '#fff4dc' }
 const NIGHT = { top: '#232a63', middle: '#4a4796', bottom: '#8f78c9' }
 
-// Where the friend stands while catching snacks: in front of the house, under open sky.
+// Where the friend stands during a mini game: in front of the house, under open sky.
 const ROUND_Z = 1.35
 
 // Set while a card is being filmed, so the island gives its share of the graphics card.
@@ -163,9 +167,10 @@ export class GameStage {
   private distance = 0
   private targetY = 0
 
-  // Snack catching.
-  private round: SnackRound | null = null
-  private onRound: ((event: RoundEvent, round: SnackRound) => void) | null = null
+  // Mini games.
+  private round: AnyRound | null = null
+  private onRound: ((event: RoundEvent, round: AnyRound) => void) | null = null
+  private rope: RopeShow | null = null
   private readonly rain = new Map<number, Object3D>()
   private readonly spare: Record<DropKind, Object3D[]> = { snack: [], gold: [], storm: [] }
   private steerX = 0
@@ -398,10 +403,15 @@ export class GameStage {
     )
   }
 
-  // Starts a round of snack catching; every event also hands over the round's state.
-  startRound(seed: number, onRound: (event: RoundEvent, round: SnackRound) => void): void {
+  // Starts a round of a mini game; every event also hands over the round's state.
+  startRound(game: GameId, seed: number, onRound: (event: RoundEvent, round: AnyRound) => void): void {
     this.stopRound()
-    this.round = new SnackRound(seed)
+    this.round = createRound(game, seed)
+    if (game === 'rope') {
+      this.rope ??= new RopeShow()
+      this.rope.root.position.set(0, groundHeight(0, ROUND_Z), ROUND_Z)
+      this.scene.add(this.rope.root)
+    }
     this.onRound = onRound
     this.world?.setClear(true)
     this.steerX = 0
@@ -414,12 +424,23 @@ export class GameStage {
     this.onRound = null
     this.world?.setClear(false)
     for (const [id] of this.rain) this.clearDrop(id)
+    this.rope?.root.removeFromParent()
     this.nextWalk = this.time + 3
     this.walkTo.set(0, 0.5)
   }
 
   get isPlaying(): boolean {
     return this.round !== null && !this.round.isOver
+  }
+
+  // A finger comes down: jump, or run there.
+  touch(clientX: number): void {
+    if (this.round instanceof RopeRound) this.round.tap()
+    else this.steer(clientX)
+  }
+
+  jump(): void {
+    if (this.round instanceof RopeRound) this.round.tap()
   }
 
   // The friend runs to wherever the finger or mouse is.
@@ -433,7 +454,7 @@ export class GameStage {
 
   steerByKey(direction: -1 | 0 | 1): void {
     // Letting go stops right here instead of running back to the mouse.
-    if (direction === 0 && this.round) this.steerX = this.round.x
+    if (direction === 0 && this.round instanceof SnackRound) this.steerX = this.round.x
     this.steerKey = direction
   }
 
@@ -495,6 +516,10 @@ export class GameStage {
   private playRound(elapsed: number): void {
     const { round } = this
     if (!round || round.isOver) return
+    if (round instanceof RopeRound) {
+      this.playRope(elapsed, round)
+      return
+    }
     const events = round.advance(elapsed, this.steerKey ? this.steerKey * LANE : this.steerX)
     const seen = new Set<number>()
     for (const drop of round.drops) {
@@ -522,6 +547,21 @@ export class GameStage {
         this.particles.emit('crumb', 4, { x: event.x, y: 0.3, z: ROUND_Z }, 0.2)
       } else if (event.type === 'storm') {
         this.particles.emit('drop', 12, this.above(0.1), 0.5)
+      }
+      this.onRound?.(event, round)
+    }
+  }
+
+  private playRope(elapsed: number, round: RopeRound): void {
+    const events = round.advance(elapsed)
+    this.rope?.update(round, this.time)
+    for (const event of events) {
+      if (event.type === 'jump') this.pet?.poke(0.5)
+      else if (event.type === 'perfect') this.particles.emit('star', 4, this.above(-0.4), 0.7)
+      else if (event.type === 'gold') this.particles.emit('star', 16, this.above(0.3), 0.6)
+      else if (event.type === 'trip') {
+        this.pet?.poke(1)
+        this.particles.emit('crumb', 12, { x: 0, y: 0.3, z: ROUND_Z + 0.5 }, 0.5)
       }
       this.onRound?.(event, round)
     }
@@ -569,7 +609,8 @@ export class GameStage {
     }
 
     if (this.round) {
-      this.runForSnacks(dt, this.round)
+      if (this.round instanceof RopeRound) this.jumpRope(dt, this.round)
+      else this.runForSnacks(dt, this.round)
       return
     }
 
@@ -623,6 +664,25 @@ export class GameStage {
       walk: Math.max(0.15, speed * 1.5),
       // Eyes on the sky.
       look: { x: 0, y: 0.9 },
+      petted: false,
+      cheering: this.time < this.cheerUntil,
+      still: false,
+    })
+  }
+
+  private jumpRope(dt: number, round: RopeRound): void {
+    const { position } = this.spot
+    position.x = MathUtils.damp(position.x, 0, 8, dt)
+    position.z = MathUtils.damp(position.z, ROUND_Z, 8, dt)
+    position.y = groundHeight(position.x, position.z) + 0.05 + round.height
+    this.facing = MathUtils.damp(this.facing, 0, 10, dt)
+    this.spot.rotation.y = this.facing
+    this.pet?.update(dt, this.time, {
+      mood: round.isTangled ? 'bored' : 'happy',
+      action: null,
+      // Never quite still, so it stays on its feet.
+      walk: 0.15,
+      look: { x: 0, y: 0.2 },
       petted: false,
       cheering: this.time < this.cheerUntil,
       still: false,

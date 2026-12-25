@@ -1,18 +1,11 @@
 // The rules of the snack-catching round, without any drawing. The whole round is planned
 // from one seed, so two friends who share a challenge link play exactly the same rain.
+import { LEAD_SECONDS, type RoundEvent, type RoundView, STEP, comboBonus, randomFrom } from './round'
 
 export type DropKind = 'snack' | 'gold' | 'storm'
 export type Drop = { id: number, kind: DropKind, x: number, speed: number, at: number }
 export type FallingDrop = Drop & { y: number }
-export type RoundEvent =
-  | { type: 'count', left: number }
-  | { type: 'go' }
-  | { type: 'catch' | 'gold', x: number, points: number, combo: number }
-  | { type: 'miss' | 'storm', x: number }
-  | { type: 'end' }
-
 export const ROUND_SECONDS = 30
-export const LEAD_SECONDS = 3
 // How far the friend can run from the middle, and how fast.
 export const LANE = 1.9
 const RUN_SPEED = 5.6
@@ -22,29 +15,9 @@ const FLOOR_Y = 0.55
 const REACH = 0.74
 const STORM_REACH = 0.5
 const DIZZY_SECONDS = 0.7
-const STEP = 1 / 60
 
 const SNACK_POINTS = 10
 const GOLD_POINTS = 50
-const MAX_COMBO_BONUS = 10
-
-export function createSeed(): number {
-  return 1 + Math.floor(Math.random() * 999_999)
-}
-
-// Mulberry32: tiny, and identical in every browser.
-function randomFrom(seed: number): () => number {
-  let state = seed >>> 0
-
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let t = state
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296
-  }
-}
 
 export function planRound(seed: number): Drop[] {
   const random = randomFrom(seed)
@@ -95,10 +68,11 @@ export function perfectScore(seed: number): number {
 }
 
 function pointsFor(kind: 'snack' | 'gold', combo: number): number {
-  return (kind === 'gold' ? GOLD_POINTS : SNACK_POINTS) + Math.min(combo - 1, MAX_COMBO_BONUS)
+  return (kind === 'gold' ? GOLD_POINTS : SNACK_POINTS) + comboBonus(combo)
 }
 
-export class SnackRound {
+export class SnackRound implements RoundView {
+  readonly lives = null
   readonly drops: FallingDrop[] = []
   x = 0
   velocity = 0
@@ -115,6 +89,10 @@ export class SnackRound {
 
   constructor(readonly seed: number) {
     this.waiting = planRound(seed)
+  }
+
+  get left(): number {
+    return Math.max(0, Math.min(1, 1 - this.time / ROUND_SECONDS))
   }
 
   get isDizzy(): boolean {

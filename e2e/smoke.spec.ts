@@ -223,6 +223,41 @@ test('a full round of the mini game counts, rewards, and offers a dare', async (
   await expect(page.locator('.care--feed')).toBeVisible()
 })
 
+test('the jump rope can be picked, ends after three trips, and keeps its own record', async ({ page }) => {
+  test.setTimeout(120_000)
+  await seedPet(page)
+  await page.addInitScript(() => localStorage.setItem('tab-pet:snack-catch', JSON.stringify({ best: 310 })))
+  await page.goto('/')
+  await page.locator('.rail__item--game').click()
+  const intro = page.getByRole('dialog', { name: '간식 받기' })
+  await expect(intro).toContainText('310점')
+  await intro.getByRole('button', { name: /줄넘기/ }).click()
+  await page.locator('.snack__main').click()
+  await expect(page.getByRole('img', { name: '남은 기회 3' })).toBeVisible()
+
+  const result = page.getByTestId('final-score')
+  for (let i = 0; !(await result.isVisible()); i += 1) {
+    if (i % 2) await page.keyboard.press('Space')
+    else await page.locator('.world__canvas').dispatchEvent('pointerdown', { clientX: 100, clientY: 400 })
+    await page.waitForTimeout(450)
+  }
+
+  const score = Number((await result.textContent())!.replace(/\D/g, ''))
+  const record = await page.evaluate(() => JSON.parse(localStorage.getItem('tab-pet:snack-catch')!))
+  expect(record).toMatchObject({ best: 310, ropeBest: score, last: 'rope' })
+  await page.getByRole('button', { name: '게임 고르기' }).click()
+  await expect(page.getByRole('button', { name: /줄넘기/ })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a jump-rope dare opens the jump rope', async ({ page }) => {
+  await seedPet(page)
+  await page.goto('/?ref=share&pet=cat&challenge=r42.200#by=%EB%AA%BD%EC%9D%B4')
+
+  const card = page.getByRole('dialog', { name: '줄넘기' })
+  await expect(card).toContainText('몽이의 도전장', { timeout: 20_000 })
+  await expect(card).toContainText('줄넘기 200점')
+})
+
 test('the friend card can be a photo, and closing it keeps the sheet open', async ({ page }) => {
   await seedPet(page)
   await page.goto('/')

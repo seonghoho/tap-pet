@@ -1,5 +1,6 @@
 import { isAnalyticsOptedOut } from '~/composables/useAnalyticsConsent'
 import type { ShopProductId } from '~/constants/shop'
+import type { GameId } from '~/game/round'
 import type { DecorId, PetAction, PetOutfitId, PetReturnReportBucket, PetSpecies, PetStatus, SeasonEventId, TitleMode } from '~/types/pet'
 
 // Every product event in one typed map, so dashboards and code agree on names.
@@ -42,8 +43,8 @@ export type AnalyticsEvents = {
   purchase_completed: { product: ShopProductId, amount: number }
   purchase_failed: { code: string }
   purchase_restored: { ok: boolean }
-  game_started: { source: 'home' | 'challenge' | 'again' }
-  game_finished: { score: number, best: boolean, rival: 'none' | 'won' | 'lost' | 'draw' }
+  game_started: { game: GameId, source: 'home' | 'challenge' | 'again' }
+  game_finished: { game: GameId, score: number, best: boolean, rival: 'none' | 'won' | 'lost' | 'draw' }
   challenge_landed: { has_pet: boolean }
   island_shared: { result: 'shared' | 'copied', source: 'closet' | 'visit' }
   island_visited: { has_pet: boolean, gift: boolean }
