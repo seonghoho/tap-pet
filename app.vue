@@ -12,6 +12,7 @@ import { countFriends, getFriendPrice, getIslandLevel } from '~/utils/petFriends
 import { pickVoiceLine } from '~/utils/petVoice'
 import { canWear } from '~/utils/petSeason'
 import { resolveThemeId } from '~/utils/theme'
+import { STREAK_MILESTONES } from '~/utils/petMemory'
 import { isSpeedCheck } from '~/utils/speedCheck'
 import { FRIEND_PRICES } from '~/constants/island'
 import { SEASON_STAMPS } from '~/constants/seasons'
@@ -22,8 +23,6 @@ import type { CareNotificationContent } from '~/composables/useCareNotifications
 import type { Celebration } from '~/components/CelebrationCard.vue'
 import type { RoundOutcome, RoundWorld } from '~/components/MiniGame.vue'
 
-// Streak days worth a celebration card.
-const STREAK_MILESTONES = new Set([3, 7, 14, 30, 50, 100])
 
 const linkPath = readLinkPath(useRequestURL().pathname)
 const pet = usePetStore()
@@ -51,7 +50,7 @@ const tryOn = ref<PetOutfitId | null | undefined>(undefined)
 // The dress-up sheet has two sides: the island and the wardrobe.
 const dressing = ref<'island' | 'outfit'>('island')
 // The grow sheet: the friend who is out, or everyone.
-const growing = ref<'grow' | 'friends'>('grow')
+const growing = ref<'grow' | 'friends' | 'album'>('grow')
 const tryDecor = ref<DecorId | null>(null)
 const world = ref<RoundWorld & { stroke: () => void, celebrateCare: () => void } | null>(null)
 const isWorldLive = ref(false)
@@ -209,6 +208,11 @@ const ownIsland = computed<IslandView | null>(() => {
     topLevel: getIslandLevel(own as PetState),
   }
 })
+const namesHere = computed(() => {
+  const own = currentPet.value as PetState | null
+
+  return Object.fromEntries((own ? [own, ...(own.friends ?? [])] : []).map(({ species, name }) => [species, name]))
+})
 const household = computed(() => {
   const own = currentPet.value as PetState | null
   if (!own?.friends?.length || !ownIsland.value) return null
@@ -335,7 +339,7 @@ watch(
     if (days > 1) trackEvent('streak_extended', { days })
     const gift = pet.lastCareFeedback.value?.streakGift
     if (gift) trackEvent('streak_gift', { days, gift: gift.kind === 'decor' ? gift.decor : 'coins' })
-    if ((gift || STREAK_MILESTONES.has(days)) && !celebration.value) {
+    if ((gift || STREAK_MILESTONES.includes(days)) && !celebration.value) {
       const isStored = gift?.kind === 'decor' && !Object.values(currentPet.value?.island.placed ?? {}).includes(gift.decor)
       showCelebration({ kind: 'streak', days, gift, isStored })
     }
@@ -882,9 +886,17 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
               <div class="tabs" role="group" :aria-label="messages.game.grow">
                 <button type="button" :aria-pressed="growing === 'grow'" @click="growing = 'grow'">{{ messages.game.grow }}</button>
                 <button type="button" :aria-pressed="growing === 'friends'" @click="growing = 'friends'">{{ messages.friends.title }}</button>
+                <button type="button" :aria-pressed="growing === 'album'" @click="growing = 'album'">{{ messages.album.title }}</button>
               </div>
+              <MemoryAlbum
+                v-if="growing === 'album'"
+                :memories="(currentPet as PetState).memories ?? []"
+                :species="currentPet.species"
+                :level="currentPet.growth.level"
+                :names="namesHere"
+              />
               <FriendBook
-                v-if="growing === 'friends'"
+                v-else-if="growing === 'friends'"
                 :species="currentPet.species"
                 :name="currentPet.name"
                 :level="currentPet.growth.level"
@@ -956,6 +968,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :streak-days="pet.streakInfo.value?.current ?? 0"
           :outfit="ownedOutfit"
           :household="household ?? undefined"
+          :memories="(currentPet as PetState).memories"
           @close="closeCelebration"
         />
       </main>

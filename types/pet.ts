@@ -261,6 +261,8 @@ export type PetState = {
   promise?: PetPromise
   // Friends who live here too but are resting (utils/petFriends.ts).
   friends?: PetFriend[]
+  // Special days, oldest first (utils/petMemory.ts).
+  memories?: PetMemory[]
   lastUpdatedAt: number
   lastPlayedAt: number
 }
@@ -274,6 +276,17 @@ export type PetFriend = {
   outfit: PetOutfitId | null
   // How long ago it had played when it went to rest.
   sincePlay: number
+}
+
+export type PetMemory = {
+  kind: 'met' | 'nature' | 'level' | 'streak' | 'season'
+  // The local date, e.g. 2026-12-25.
+  on: string
+  // Who was out that day, and what it wore.
+  species: PetSpecies
+  outfit?: PetOutfitId
+  // The level, the days in a row, the personality, or the season's key.
+  value?: number | string
 }
 
 // The local date it was made on, and whether its person has been told.

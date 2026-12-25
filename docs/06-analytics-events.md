@@ -46,6 +46,7 @@
 | `daily_goal_claimed` | `streak`, `goal`, `all` (셋을 다 받았는지) | 오늘의 목표 하나의 보상 수령 |
 | `friend_invited` | `species`, `friends`, `coins_left` | 코인으로 새 친구를 데려옴. `friends`는 이제 함께 사는 수 |
 | `friend_called` | `species`, `friends` | 쉬던 친구를 불러 바꿔 돌봄 |
+| `album_opened` | `memories` | 추억 앨범을 엶. `memories`는 모인 추억 수 |
 | `decor_bought` | `item`, `coins_left` | 코인으로 섬 물건을 삼 |
 | `island_shared` | `result` (`shared`/`copied`), `source` (`closet`/`visit`) | 섬 구경 링크를 보냄 |
 | `island_visited` | `has_pet`, `gift` | 섬 구경 링크로 들어옴. `gift`는 하루 한 번 코인을 받았는지 |
