@@ -32,6 +32,7 @@ import { type AppendageSpec, SPECIES, type SpeciesSpec } from './species'
 
 export type Quality = 'high' | 'medium' | 'low'
 export const FUR_SHELLS: Record<Quality, number> = { high: 16, medium: 9, low: 1 }
+const SMALL_FUR_SHELLS: Record<Quality, number> = { high: 10, medium: 6, low: 1 }
 
 type EyeShape = 'open' | 'joy' | 'closed'
 type MouthShape = 'smile' | 'open' | 'sad' | 'tiny'
@@ -53,23 +54,26 @@ const WAIST = 0.95
 
 // Sculpting a part takes a few milliseconds; each one is made once per page.
 const sculpted = new Map<Sculpture, BufferGeometry>()
+const sculptedSmall = new Map<Sculpture, BufferGeometry>()
 
-function geometryOf(sculpture: Sculpture): BufferGeometry {
-  let geometry = sculpted.get(sculpture)
+// Small friends are seen from further away, so rounder steps in the clay do not show.
+function geometryOf(sculpture: Sculpture, isSmall = false): BufferGeometry {
+  const made = isSmall ? sculptedSmall : sculpted
+  let geometry = made.get(sculpture)
   if (!geometry) {
-    geometry = sculpt(sculpture)
-    sculpted.set(sculpture, geometry)
+    geometry = sculpt(isSmall ? { ...sculpture, cell: (sculpture.cell ?? 0.04) * 1.6 } : sculpture)
+    made.set(sculpture, geometry)
   }
 
   return geometry
 }
 
 // Makes a friend's parts ahead of time, one per step.
-export function* sculptFriend(species: PetSpecies): Generator<void, void> {
+export function* sculptFriend(species: PetSpecies, isSmall = false): Generator<void, void> {
   const { head, body, ear, arm, foot, tail } = SPECIES[species]
   for (const part of [head, body, ear?.sculpture, arm.sculpture, foot.sculpture, tail?.sculpture]) {
     if (!part) continue
-    geometryOf(part)
+    geometryOf(part, isSmall)
     yield
   }
 }
@@ -121,7 +125,7 @@ export class PetModel {
   private habitIn = 6
   private readonly pose: Pose = { ...REST, lift: [0, 0], reach: [0, 0] }
 
-  constructor(species: PetSpecies, private readonly quality: Quality = 'high') {
+  constructor(species: PetSpecies, private readonly quality: Quality = 'high', private readonly isSmall = false) {
     this.species = species
     this.spec = SPECIES[species]
     const waist = new Group()
@@ -310,7 +314,7 @@ export class PetModel {
   }
 
   private fur(sculpture: Sculpture, scale = 1): Group {
-    return createFur(geometryOf(sculpture), { length: this.spec.fur * scale, shells: FUR_SHELLS[this.quality] })
+    return createFur(geometryOf(sculpture, this.isSmall), { length: this.spec.fur * scale, shells: (this.isSmall ? SMALL_FUR_SHELLS : FUR_SHELLS)[this.quality] })
   }
 
   private appendage(spec: AppendageSpec, side: 1 | -1, sculpture = spec.sculpture, rest = spec.rest ?? [0, 0, 0]): Object3D {

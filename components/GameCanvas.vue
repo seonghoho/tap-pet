@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Mate } from '~/game/housemates'
 import type { GameStage, Insets, StageMode } from '~/game/stage'
 import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 
@@ -14,6 +15,8 @@ const props = withDefaults(defineProps<{
   name?: string
   unlocks?: readonly PetLevelUnlockId[]
   decor?: PetIsland['placed']
+  // Friends resting on the island.
+  mates?: readonly Mate[]
   // Steps back to show the whole island.
   overview?: boolean
   night?: boolean
@@ -25,12 +28,15 @@ const props = withDefaults(defineProps<{
   name: '',
   unlocks: () => [],
   decor: () => ({}),
+  mates: () => [],
   overview: false,
   night: false,
 })
 
 const emit = defineEmits<{
   pet: []
+  // A resting friend was stroked.
+  mate: []
   swipe: [direction: 1 | -1]
   // The 3D scene is up, so the mini game can be played.
   live: []
@@ -115,6 +121,7 @@ function syncAll(): void {
   stage.setMood(props.status)
   stage.setHome(props.name, new Set(props.unlocks))
   stage.setDecor(props.decor)
+  stage.setMates(props.mates)
   stage.setOverview(props.overview)
   stage.setOutfit(props.outfit)
   stage.setPet(props.species)
@@ -131,6 +138,7 @@ watch(() => props.insets, (insets) => stage?.setInsets(insets), { deep: true })
 watch(() => [props.name, props.unlocks.join()], () => stage?.setHome(props.name, new Set(props.unlocks)))
 
 watch(() => props.decor, (decor) => stage?.setDecor(decor), { deep: true })
+watch(() => props.mates.map(({ species, outfit }) => `${species}:${outfit}`).join(), () => stage?.setMates(props.mates))
 watch(() => props.overview, (overview) => stage?.setOverview(overview))
 
 function syncMotion(event: MediaQueryListEvent): void {
@@ -183,7 +191,10 @@ function move(event: PointerEvent): void {
 
 function up(event: PointerEvent): void {
   if (!press || press.id !== event.pointerId) return
-  if (press.onPet && !press.moved) stroke()
+  if (!press.moved) {
+    if (press.onPet) stroke()
+    else if (stage?.strokeMate(event.clientX, event.clientY)) emit('mate')
+  }
   press = null
 }
 

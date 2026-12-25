@@ -20,6 +20,7 @@ import {
 import type { PetAction, PetIsland, PetLevelUnlockId, PetOutfitId, PetSpecies, PetStatus } from '~/types/pet'
 import { Particles, createBall, createPillow, createRainCloud, createSnack, createStar, createStormCloud } from './effects'
 import { furClock, thinFur } from './fur'
+import { Housemates, type Mate } from './housemates'
 import { HAT_HEIGHT } from './outfits'
 import { PetModel, type Quality, sculptFriend } from './pet'
 import { type AnyRound, createRound } from './games'
@@ -44,10 +45,10 @@ export const stageRest = { on: false }
 
 // What a machine that cannot keep up gives away, one step at a time.
 const LIGHTER = [
-  { ratio: 1, rareShadows: false, pause: 0 },
-  { ratio: 0.75, rareShadows: false, pause: 0 },
+  { ratio: 1, rareShadows: false, pause: 0, mates: 3 },
+  { ratio: 0.75, rareShadows: false, pause: 0, mates: 2 },
   // No usable graphics card: a slower, softer picture, but buttons answer at once.
-  { ratio: 0.5, rareShadows: true, pause: 0.08 },
+  { ratio: 0.5, rareShadows: true, pause: 0.08, mates: 1 },
 ]
 
 // On phones, a friend nobody is touching is drawn at half speed: cooler hands, longer battery.
@@ -118,6 +119,8 @@ export class GameStage {
   private readonly ball = createBall()
   private readonly cloud = createRainCloud()
   private readonly pillow = createPillow()
+  private readonly mates: Housemates
+  private matesOut: readonly Mate[] = []
   private readonly podium: ReturnType<typeof createPodium>
   private snack: Group | null = null
   private world: World | null = null
@@ -188,18 +191,22 @@ export class GameStage {
     this.renderer.shadowMap.type = PCFSoftShadowMap
     if (this.quality !== 'high') this.renderer.shadowMap.autoUpdate = false
     this.renderer.shadowMap.needsUpdate = true
+    this.mates = new Housemates(this.quality)
+    if (this.quality === 'low') this.mates.setLimit(2)
     if (this.quality === 'low') this.lighten()
     this.lights = lightScene(this.scene, this.quality === 'high' ? 2048 : 1024)
     this.podium = createPodium(this.quality)
     this.podium.root.visible = false
     this.spot.add(this.ball, this.cloud, this.pillow)
     this.ball.visible = this.cloud.visible = this.pillow.visible = false
-    this.scene.add(this.podium.root, this.spot, this.particles.root)
+    this.scene.add(this.podium.root, this.mates.root, this.spot, this.particles.root)
     this.resize()
   }
 
   start(): void {
     if (this.frame) return
+    // The friend who is out comes first; the others join once the game is up.
+    void this.mates.invite(this.matesOut, breather())
     this.last = performance.now()
     const loop = (now: number) => {
       this.frame = requestAnimationFrame(loop)
@@ -277,6 +284,7 @@ export class GameStage {
     cancelAnimationFrame(this.frame)
     this.frame = 0
     this.pet?.dispose()
+    this.mates.dispose()
     this.renderer.dispose()
   }
 
@@ -290,6 +298,7 @@ export class GameStage {
       world.setDecor(this.decor)
     }
     if (this.world) this.world.root.visible = mode === 'home'
+    this.mates.root.visible = mode === 'home'
     this.podium.root.visible = mode === 'adopt'
     this.spot.position.set(0, 0, mode === 'home' ? 0.5 : 0)
     this.walkTo.set(0, 0.5)
@@ -359,6 +368,11 @@ export class GameStage {
     this.world?.setDecor(placed)
   }
 
+  setMates(mates: readonly Mate[]): void {
+    this.matesOut = mates
+    if (this.frame) void this.mates.invite(mates, breather())
+  }
+
   // Steps back to show the whole island, for decorating it.
   setOverview(isOverview: boolean): void {
     this.isOverview = isOverview
@@ -414,6 +428,7 @@ export class GameStage {
     }
     this.onRound = onRound
     this.world?.setClear(true)
+    this.mates.root.visible = false
     this.steerX = 0
     this.steerKey = 0
     this.orbitTarget = 0
@@ -423,6 +438,7 @@ export class GameStage {
     this.round = null
     this.onRound = null
     this.world?.setClear(false)
+    this.mates.root.visible = this.mode === 'home'
     for (const [id] of this.rain) this.clearDrop(id)
     this.rope?.root.removeFromParent()
     this.nextWalk = this.time + 3
@@ -476,6 +492,15 @@ export class GameStage {
       || ray.ray.intersectsSphere(new Sphere(new Vector3(centre.x, centre.y + 0.5, centre.z), 0.65))
   }
 
+  strokeMate(clientX: number, clientY: number): boolean {
+    const rect = this.canvas.getBoundingClientRect()
+    const ray = new Raycaster()
+    ray.setFromCamera(new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2), this.camera)
+    this.touchedAt = this.time
+
+    return this.mates.stroke(ray.ray, this.time, this.particles)
+  }
+
   // Where speech bubbles point: just over the crown, or the hat, in CSS pixels.
   headOnScreen(): { x: number, y: number } {
     const rect = this.canvas.getBoundingClientRect()
@@ -499,6 +524,7 @@ export class GameStage {
     this.entrance = Math.min(1, this.entrance + dt * 1.8)
     this.walk(dt)
     this.direct(dt)
+    this.mates.update(dt, this.time, { night: this.night, still: this.still, cheering: this.time < this.cheerUntil, watchX: this.spot.position.x }, this.particles)
     this.frameShot(dt)
     this.world?.update(this.still ? 0 : dt, this.still ? 0 : this.time)
     this.particles.update(dt)
@@ -619,7 +645,7 @@ export class GameStage {
     if (calm && strolls && this.time > this.nextWalk) {
       const angle = Math.random() * Math.PI * 2
       const reach = Math.sqrt(Math.random())
-      this.walkTo.set(Math.cos(angle) * reach * 0.95, 0.25 + Math.sin(angle) * reach * 0.75)
+      this.walkTo.set(Math.cos(angle) * reach * (this.mates.count > 0 ? 0.45 : 0.95), 0.25 + Math.sin(angle) * reach * 0.75)
       this.nextWalk = this.time + 5 + Math.random() * 6
     }
     const { position } = this.spot
@@ -747,11 +773,13 @@ export class GameStage {
     const wanted = this.round
       ? { width: 5.3, height: 5.6 }
       : this.mode === 'adopt' ? { width: 3.0, height: 3.5 }
-      : this.isOverview ? { width: 6.6, height: 7.6 } : { width: 3.7, height: 4.4 }
+      : this.isOverview ? { width: 6.6, height: 7.6 } 
+      // A little further back when there is company.
+      : this.mates.count > 0 ? { width: 4.7, height: 4.8 } : { width: 3.7, height: 4.4 }
     const perUnit = 2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2))
     const distanceNow = Math.max((wanted.height * height) / free.height, (wanted.width * height) / free.width) / perUnit
     // Changing shots glides; everything else follows the window at once.
-    const shot = this.round ? 'round' : this.mode === 'home' && this.isOverview ? 'overview' : this.mode
+    const shot = this.round ? 'round' : this.mode === 'home' && this.isOverview ? 'overview' : this.mode === 'home' && this.mates.count > 0 ? 'company' : this.mode
     if (shot !== this.shot) {
       this.shotBlend = this.shot && shot !== 'adopt' && this.shot !== 'adopt' ? 0 : 1
       this.shotFrom = { distance: this.distance, y: this.targetY }
@@ -826,6 +854,7 @@ export class GameStage {
       thinFur(this.scene, 8)
     }
     this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), next.ratio))
+    this.mates.setLimit(next.mates)
     if (next.rareShadows) this.renderer.shadowMap.autoUpdate = false
     this.pause = next.pause
     this.resize()
