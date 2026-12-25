@@ -4,10 +4,12 @@ import { GAME_IDS, type GameId, type RoundEvent, type RoundView, createSeed } fr
 import { SINGERS, SONG_LIVES } from '~/game/copySong'
 import { LIVES } from '~/game/jumpRope'
 import type { PetOutfitId, PetSpecies } from '~/types/pet'
+import type { WeekResult } from '~/utils/gameRecord'
 import type { Challenge } from '~/utils/shareLink'
+import { countStars, getWeeklyChallenge, isWeeklyRound } from '~/utils/weeklyChallenge'
 
 // One short round of a mini game: a word before, the numbers during, a dare after.
-export type RoundOutcome = { best: number, isBest: boolean, exp: number, affinityExp: number, coins: number }
+export type RoundOutcome = { best: number, isBest: boolean, exp: number, affinityExp: number, coins: number, week: WeekResult | null }
 export type RoundWorld = {
   startRound: (game: GameId, seed: number, onRound: (event: RoundEvent, round: RoundView) => void) => void
   stopRound: () => void
@@ -30,8 +32,9 @@ const props = defineProps<{
   bests: Record<GameId, number>
   // The game played last, offered first.
   last: GameId
+  weekBest: number
   challenge?: Challenge | null
-  settle: (game: GameId, score: number) => RoundOutcome
+  settle: (game: GameId, score: number, seed: number) => RoundOutcome
 }>()
 
 const emit = defineEmits<{
@@ -67,12 +70,18 @@ const rivalName = computed(() => props.challenge?.name || copy.value.someone)
 // The dare belongs to one seed; "again" with a fresh seed is just practice.
 const rival = computed(() => (props.challenge && props.challenge.game === game.value && props.challenge.seed === seed.value ? props.challenge.score : null))
 const isAhead = computed(() => rival.value !== null && score.value > rival.value)
+const weekly = getWeeklyChallenge()
+const isWeekly = computed(() => isWeeklyRound(weekly, game.value, seed.value))
+// The next star, unless there is a friend to beat.
+const nextGoal = computed(() => (isWeekly.value && rival.value === null ? weekly.goals.find((goal) => goal > score.value) ?? null : null))
 const isLow = computed(() => phase.value === 'play' && left.value <= 1 / 6)
 const resultTitle = computed(() => {
   if (rival.value !== null) {
     if (score.value === rival.value) return copy.value.draw
     return (isAhead.value ? copy.value.won : copy.value.lost).replace('{name}', rivalName.value)
   }
+
+  if (outcome.value?.week?.isBest) return copy.value.week.best
 
   return outcome.value?.isBest ? copy.value.newBest : gameCopy.value.over
 })
@@ -89,7 +98,7 @@ onBeforeUnmount(() => {
   endRound()
 })
 
-function start(source: 'home' | 'challenge' | 'again'): void {
+function start(source: 'home' | 'weekly' | 'challenge' | 'again'): void {
   score.value = 0
   combo.value = 0
   left.value = 1
@@ -145,10 +154,10 @@ function showPop(text: string, kind: PopKind): void {
 
 function finish(): void {
   endRound()
-  outcome.value = props.settle(game.value, score.value)
+  outcome.value = props.settle(game.value, score.value, seed.value)
   phase.value = 'result'
   const rivalResult = rival.value === null ? 'none' : isAhead.value ? 'won' : score.value === rival.value ? 'draw' : 'lost'
-  trackEvent('game_finished', { game: game.value, score: score.value, best: outcome.value.isBest, rival: rivalResult })
+  trackEvent('game_finished', { game: game.value, score: score.value, best: outcome.value.isBest, rival: rivalResult, weekly_stars: outcome.value.week?.stars ?? null })
   if (rivalResult === 'won' || outcome.value.isBest) {
     props.world.cheer()
     playSound('cheer')
@@ -168,14 +177,23 @@ function endRound(): void {
 
 // Losing to a friend asks for a rematch on the same round; otherwise it is a new one.
 function again(): void {
-  if (rival.value === null || isAhead.value) seed.value = createSeed()
+  // The round of the week stays the same, to get better at it.
+  if (!isWeekly.value && (rival.value === null || isAhead.value)) seed.value = createSeed()
   start('again')
 }
 
 function choose(id: GameId): void {
-  if (id === game.value) return
+  if (id === game.value && !isWeekly.value) return
   playSound('tap')
   game.value = id
+  seed.value = createSeed()
+}
+
+function chooseWeekly(): void {
+  if (isWeekly.value) return
+  playSound('tap')
+  game.value = weekly.game
+  seed.value = weekly.seed
 }
 
 // Back to the choice of games; the dare has been answered by then.
@@ -252,6 +270,7 @@ const points = (value: number) => copy.value.points.replace('{score}', String(va
         <span v-if="rival !== null" class="snack__rival" :class="{ 'snack__rival--beaten': isAhead }">
           {{ isAhead ? copy.ahead : copy.target.replace('{name}', rivalName).replace('{score}', String(rival)) }}
         </span>
+        <span v-else-if="nextGoal !== null" class="snack__rival">{{ copy.week.goal.replace('{score}', String(nextGoal)) }}</span>
         <span v-if="combo > 2" :key="combo" class="snack__combo">{{ copy.combo.replace('{count}', String(combo)) }}</span>
       </div>
       <strong v-if="countdown" :key="countdown" class="snack__count" role="status">{{ countdown }}</strong>
@@ -265,22 +284,33 @@ const points = (value: number) => copy.value.points.replace('{score}', String(va
         <h2 class="celebration__title">{{ rival !== null ? copy.dareTitle.replace('{name}', rivalName) : copy.pick }}</h2>
         <p v-if="rival !== null" class="snack__big">{{ gameCopy.title }} {{ points(rival) }}</p>
         <div v-else class="snack__games" role="group" :aria-label="copy.pick">
-          <button v-for="id in GAME_IDS" :key="id" class="snack__game" type="button" :aria-pressed="game === id" @click="choose(id)">
+          <button class="snack__game snack__game--week" type="button" :aria-pressed="isWeekly" @click="chooseWeekly">
+            <img :src="GAME_PICTURES[weekly.game]" alt="">
+            <strong>{{ copy.week.title }}</strong>
+            <small>{{ copy.games[weekly.game].title }} · {{ weekly.daysLeft > 1 ? copy.week.days.replace('{days}', String(weekly.daysLeft)) : copy.week.lastDay }}</small>
+            <StarRow :count="countStars(weekly, weekBest)" />
+          </button>
+          <button v-for="id in GAME_IDS" :key="id" class="snack__game" type="button" :aria-pressed="game === id && !isWeekly" @click="choose(id)">
             <img :src="GAME_PICTURES[id]" alt="">
             <strong>{{ copy.games[id].title }}</strong>
             <small>{{ bests[id] > 0 ? `${copy.best} ${points(bests[id])}` : copy.fresh }}</small>
           </button>
         </div>
-        <p class="celebration__body">{{ gameCopy.howTo }}</p>
+        <p v-if="isWeekly && rival === null" class="celebration__body">
+          {{ copy.week.howTo }}<br>{{ copy.week.goals.replace('{scores}', weekly.goals.join(' · ')) }}<template v-if="weekBest > 0"><br>{{ copy.week.mine }} {{ points(weekBest) }}</template>
+        </p>
+        <p v-else class="celebration__body">{{ gameCopy.howTo }}</p>
         <p v-if="rival !== null && bests[game] > 0" class="celebration__unlock">{{ copy.best }} {{ points(bests[game]) }}</p>
-        <button ref="mainButton" class="button button--main snack__main" type="button" @click="start(rival !== null ? 'challenge' : 'home')">{{ copy.start }}</button>
+        <button ref="mainButton" class="button button--main snack__main" type="button" @click="start(rival !== null ? 'challenge' : isWeekly ? 'weekly' : 'home')">{{ copy.start }}</button>
       </template>
       <template v-else-if="outcome">
         <h2 class="celebration__title" role="status">{{ resultTitle }}</h2>
         <p class="snack__big" data-testid="final-score">{{ points(score) }}</p>
+        <StarRow v-if="outcome.week" class="snack__stars--big" :count="outcome.week.stars" />
         <p class="celebration__body">
-          <template v-if="rival !== null">{{ rivalName }} {{ points(rival) }} · </template>{{ copy.best }} {{ points(outcome.best) }}
+          <template v-if="rival !== null">{{ rivalName }} {{ points(rival) }} · </template>{{ outcome.week ? copy.week.mine : copy.best }} {{ points(outcome.week?.best ?? outcome.best) }}
         </p>
+        <p v-if="outcome.week?.coins" class="celebration__unlock">{{ copy.week.coins.replace('{coins}', String(outcome.week.coins)) }}</p>
         <p v-if="score > 0" class="celebration__unlock">
           {{ outcome.exp > 0 ? copy.reward.replace('{coins}', String(outcome.coins)).replace('{exp}', String(outcome.exp)).replace('{affinity}', String(outcome.affinityExp)) : copy.noReward }}
         </p>
@@ -292,14 +322,14 @@ const points = (value: number) => copy.value.points.replace('{score}', String(va
             :level="level"
             :streak-days="streakDays"
             :outfit="outfit"
-            :highlight="copy.shareHighlight.replace('{game}', gameCopy.title).replace('{score}', String(score))"
+            :highlight="(outcome.week ? `${copy.week.title} · ` : '') + copy.shareHighlight.replace('{game}', gameCopy.title).replace('{score}', String(score))"
             :challenge="{ game, seed, score, name }"
             source="challenge"
             :label="copy.dare"
             primary
           />
           <div class="snack__next">
-            <button class="button" type="button" @click="again">{{ rival !== null && !isAhead ? copy.rematch : copy.again }}</button>
+            <button class="button" type="button" @click="again">{{ isWeekly || (rival !== null && !isAhead) ? copy.rematch : copy.again }}</button>
             <button class="button" type="button" @click="pick">{{ copy.pick }}</button>
           </div>
         </div>
