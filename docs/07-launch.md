@@ -28,7 +28,7 @@ npm run build
 
 - [x] `/privacy.html`에서 운영자 이름과 연락 이메일(노란 표시)을 채웠는지
 - [ ] 카카오톡·슬랙에 주소와 친구 링크(`/invite/cat`, `/dare/cat`, `/island/cat`)를 붙였을 때 각각의 미리보기 이미지가 뜨는지 (카카오 캐시는 [공유 디버거](https://developers.kakao.com/tool/debugger/sharing)에서 초기화)
-- [ ] PostHog Live events에 `tab_pet_pet_created`가 들어오는지
+- [ ] PostHog Activity에 `tab_pet_pet_created`가 들어오는지, `app_env`가 `production`인지 (켜는 순서: `docs/11-stats.md`)
 - [ ] 설정에서 "익명 사용 통계 보내기"를 끄면 이벤트가 멈추는지
 - [ ] Sentry에 테스트 오류가 잡히는지 (브라우저 콘솔에서 `setTimeout(() => { throw new Error('sentry check') })`)
 - [ ] 휴대폰에서 친구 카드 공유 창이 뜨는지

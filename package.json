@@ -16,6 +16,7 @@
     "build:extension": "node extension/build.mjs",
     "pack:extension": "node extension/pack.mjs",
     "store:images": "npm run build:extension && node extension/store/shots.mjs",
+    "stats:dashboard": "node --env-file-if-exists=.env tools/stats-dashboard.mjs",
     "push:keys": "node tools/push-keys.mjs",
     "sprites": "node tools/render-sprites.mjs"
   },

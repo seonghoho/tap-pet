@@ -351,7 +351,7 @@ watch(
   (feedback) => {
     if (!feedback?.season) return
     const { stamps, gift } = feedback.season
-    trackEvent('season_stamp', { event: pet.activeSeason.value?.id ?? 'none', stamps })
+    trackEvent('season_stamp', { season: pet.activeSeason.value?.id ?? 'none', stamps })
     if (!gift) return
     // Straight on, unless something else is being worn.
     if (gift.kind === 'outfit' && !ownedOutfit.value) pet.updatePetSettings({ outfit: gift.outfit })

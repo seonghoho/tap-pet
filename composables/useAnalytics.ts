@@ -20,7 +20,7 @@ export type AnalyticsEvents = {
   decor_bought: { item: string, coins_left: number }
   welcome_step: { done: 'pat' | 'care' | 'gift' }
   tomorrow_gift_opened: { streak: number }
-  season_stamp: { event: SeasonEventId | 'none', stamps: number }
+  season_stamp: { season: SeasonEventId | 'none', stamps: number }
   streak_gift: { days: number, gift: DecorId | 'coins' }
   streak_extended: { days: number }
   return_visit: { bucket: PetReturnReportBucket, status: PetStatus }
@@ -62,7 +62,8 @@ export function trackEvent<Name extends AnalyticsEventName>(name: Name, properti
   if (!import.meta.client || typeof window === 'undefined') return
   if (isAnalyticsOptedOut()) return
 
-  const payload = { event: `tab_pet_${name}`, ...properties }
+  // The name goes last: no property may ever take its place.
+  const payload = { ...properties, event: `tab_pet_${name}` }
   const analyticsWindow = window as AnalyticsWindow
 
   analyticsWindow.dataLayer?.push(payload)

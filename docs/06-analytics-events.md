@@ -4,7 +4,7 @@
 
 ## 전송 방식
 
-- 외부 SDK는 붙어 있지 않다. `trackEvent()`는 다음 두 곳으로만 보낸다.
+- PostHog 키를 넣으면 `plugins/observability.client.ts`가 아래 CustomEvent를 받아 보낸다. 켜는 순서와 대시보드는 `docs/11-stats.md`. `trackEvent()` 자체는 다음 두 곳으로만 보낸다.
   - `window.dataLayer`가 있으면 `{ event: 'tab_pet_<name>', ...props }`를 push (GTM/GA4 연동용)
   - 항상 `window`에 `tabpet:analytics` CustomEvent를 발생 (다른 SDK가 구독 가능)
 - 개발 모드에서는 `console.debug('[analytics]', payload)`로 확인할 수 있다.
@@ -49,7 +49,7 @@
 | `island_visited` | `has_pet`, `gift` | 섬 구경 링크로 들어옴. `gift`는 하루 한 번 코인을 받았는지 |
 | `welcome_step` | `done` (`pat`/`care`/`gift`) | 새 친구와의 첫 1분에서 한 단계를 마침. 돌봄을 먼저 하면 `pat`은 없음 |
 | `tomorrow_gift_opened` | `streak` | 첫날 약속한 선물을 다음 날 이후에 엶 |
-| `season_stamp` | `event`, `stamps` | 시즌 이벤트 중 그날 첫 돌봄으로 도장을 받음 (3개: 장식, 5개: 옷) |
+| `season_stamp` | `season`, `stamps` | 시즌 이벤트 중 그날 첫 돌봄으로 도장을 받음 (3개: 장식, 5개: 옷) |
 | `streak_gift` | `days`, `gift` (물건 id/`coins`) | 연속 돌봄 선물을 받음 (3·7·14·30·50·100일, 친구마다 한 번씩) |
 | `streak_extended` | `days` | 연속 돌봄 일수가 2일 이상으로 늘어남 |
 | `return_visit` | `bucket`, `status` | 30분 이상 비운 뒤 복귀해 복귀 리포트가 뜸 |
