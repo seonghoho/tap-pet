@@ -72,7 +72,7 @@
 | `send_to_desktop` | `result` (`shared`/`copied`) | 휴대폰에서 "PC로 링크 보내기" |
 | `pet_patted` | – | 페이지를 연 뒤 처음 펫을 쓰다듬음 (방문당 1회) |
 | `shop_viewed` | `source` (`closet`) | 꾸미기 창(옷 입혀보기 + 상점)을 엶 |
-| `game_started` | `game` (`snack`/`rope`), `source` (`home`/`challenge`/`again`) | 미니게임 한 판 시작 |
+| `game_started` | `game` (`snack`/`rope`/`song`), `source` (`home`/`challenge`/`again`) | 미니게임 한 판 시작 |
 | `game_finished` | `game`, `score`, `best`, `rival` (`none`/`won`/`lost`/`draw`) | 한 판을 끝까지 함 (중간에 나가면 없음) |
 | `challenge_landed` | `has_pet` | 친구의 도전장 링크로 들어옴 |
 | `sound_toggled` | `enabled` | 소리를 켜거나 끔 |

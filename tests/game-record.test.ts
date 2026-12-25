@@ -38,6 +38,7 @@ describe('game record', () => {
     expect(rope.exp).toBeGreaterThan(0)
     expect(record).toMatchObject({ best: 300, ropeBest: 120, last: 'rope', rewarded: 3 })
     expect(recordRound(record, 'snack', 200, NOW)).toMatchObject({ isBest: false, exp: 0 })
+    expect(recordRound(record, 'song', 90, NOW).record).toMatchObject({ best: 300, ropeBest: 120, songBest: 90, last: 'song' })
     expect(normalizeGameRecord({ last: 'chess' }, NOW).last).toBe('snack')
   })
 

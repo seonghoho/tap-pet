@@ -980,7 +980,7 @@ function handleColorSchemeChange(event: MediaQueryListEvent): void {
           :level="currentPet.growth.level"
           :streak-days="pet.streakInfo.value?.current ?? 0"
           :outfit="ownedOutfit"
-          :bests="{ snack: gameRecord.best, rope: gameRecord.ropeBest }"
+          :bests="{ snack: gameRecord.best, rope: gameRecord.ropeBest, song: gameRecord.songBest }"
           :last="gameRecord.last"
           :challenge="challenge"
           :settle="settleRound"

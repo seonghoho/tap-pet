@@ -1970,8 +1970,8 @@ textarea:focus {
 
 .snack__games {
   display: grid;
-  gap: 10px;
-  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   width: 100%;
 }
 
@@ -1982,7 +1982,8 @@ textarea:focus {
   display: grid;
   justify-items: center;
   line-height: 1.25;
-  padding: 8px 6px 10px;
+  min-width: 0;
+  padding: 8px 4px 10px;
 }
 
 .snack__game[aria-pressed="true"] {
@@ -1998,6 +1999,34 @@ textarea:focus {
 .snack__game small {
   font-weight: 700;
   opacity: 0.75;
+}
+
+.snack__game strong,
+.snack__game small {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.snack__cue {
+  background: var(--paper);
+  border-radius: 99px;
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  box-shadow: 0 6px 18px rgb(75 47 79 / 0.22);
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 22px;
+  left: 50%;
+  margin: 0;
+  padding: 12px 26px;
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.snack__cue--turn {
+  background: var(--sun);
+  color: #4b2f4f;
 }
 
 .snack__count,

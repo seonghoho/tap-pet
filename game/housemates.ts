@@ -5,13 +5,18 @@ import type { PetOutfitId, PetSpecies } from '~/types/pet'
 import type { Particles } from './effects'
 import type { Meeting } from './meeting'
 import { PetModel, type Quality, sculptFriend } from './pet'
+import type { SongShow } from './songShow'
 import { groundHeight } from './world'
 
 export type Mate = { species: PetSpecies, outfit: PetOutfitId | null }
 
 // Clear of the strolling friend, the cottage and whatever is on the lawn. Best seats first.
 export const MATE_SPOTS: readonly (readonly [x: number, z: number])[] = [[-1.6, 1.15], [1.65, 0.95], [1.0, -1.6], [-1.05, -0.95], [2.55, -0.35]]
+// The singer each seat stands on; the friend being played with has the second one.
+export const HOST_SINGER = 1
+const CHOIR_SEATS = [2, 0, 3] as const
 const SCALE = 0.68
+const CHOIR_SCALE = 0.6
 // One nap and one look around, in seconds.
 const ROUND = 40
 const NAP = 0.55
@@ -26,6 +31,9 @@ export class Housemates {
   private wanted: readonly Mate[] = []
   private limit = MATE_SPOTS.length
   private run = 0
+
+  // While singing, the first few friends stand on the mushrooms the player is not on.
+  private choir: SongShow | null = null
 
   constructor(private readonly quality: Quality) {}
 
@@ -50,6 +58,15 @@ export class Housemates {
       await breathe()
       if (run !== this.run) return
     }
+  }
+
+  joinChoir(choir: SongShow | null): void {
+    this.choir = choir
+    for (const { spot, seat } of this.seated.values()) spot.visible = !choir || seat < CHOIR_SEATS.length
+  }
+
+  sing(singer: number): void {
+    for (const { pet, seat } of this.seated.values()) if (CHOIR_SEATS[seat] === singer) pet.poke(0.8)
   }
 
   get count(): number {
@@ -108,6 +125,16 @@ export class Housemates {
       mate.entrance = Math.min(1, mate.entrance + dt * 1.8)
       const pop = 1 - (1 - mate.entrance) ** 3
       spot.scale.setScalar(SCALE * (mood.still ? 1 : pop + Math.sin(mate.entrance * Math.PI) * 0.1))
+      if (this.choir) {
+        const singer = CHOIR_SEATS[seat]
+        if (singer === undefined) continue
+        const to = this.choir.seat(singer)
+        spot.position.set(MathUtils.damp(spot.position.x, to.x, 6, dt), to.y, MathUtils.damp(spot.position.z, to.z, 6, dt))
+        spot.rotation.y = MathUtils.damp(spot.rotation.y, 0, 7, dt)
+        spot.scale.setScalar(CHOIR_SCALE * pop)
+        pet.update(dt, time + seat * 7, { mood: 'happy', action: null, walk: 0, look: { x: 0, y: 0 }, petted: false, cheering: false, still: mood.still })
+        continue
+      }
       const petted = time < mate.pettedUntil
       const meeting = mood.meeting?.guest === mate.mate.species ? mood.meeting : null
       const [toX, toZ] = meeting ? meeting.guestAt : MATE_SPOTS[seat]!
@@ -168,6 +195,7 @@ export class Housemates {
     spot.scale.setScalar(0.001)
     spot.add(pet.root)
     this.root.add(spot)
+    spot.visible = !this.choir || seat < CHOIR_SEATS.length
     this.seated.set(mate.species, { mate, pet, spot, seat, isAwake: false, entrance: 0, pettedUntil: 0, nextZ: 0 })
   }
 }

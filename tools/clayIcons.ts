@@ -4,6 +4,7 @@ import { createBall, createSnack, createStar } from '~/game/effects'
 import { DECOR } from '~/constants/island'
 import { ROOF_COLORS, SEASONS, buildDecor } from '~/game/decor'
 import { type Blob, type Paint, sculpt } from '~/game/sculpt'
+import { createSinger } from '~/game/songShow'
 
 function clay(color: string, blobs: Blob[], paints: Paint[] = [], cell = 0.022): Mesh {
   const mesh = new Mesh(sculpt({ color, blobs, paints, cell }), new MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }))
@@ -75,6 +76,18 @@ export const CLAY_ICONS: Record<string, () => Group> = {
     return group(...beads, ...[1, -1].map((side) => clay('#5cc6ff', [
       { at: [side * 0.41, 0.2, 0], r: 0.105, to: [side * 0.47, 0.55, 0], r2: 0.125 },
     ], [{ at: [side * 0.44, 0.36, 0], r: [0.2, 0.045, 0.2], color: '#ffffff', soft: 0.015 }])))
+  },
+  // One of the singers, mid-note.
+  song() {
+    const { root: singer } = createSinger('#ff6f91')
+    singer.position.set(-0.12, -0.56, 0)
+    singer.rotation.z = 0.1
+
+    return group(singer, clay('#7d7bff', [
+      { at: [0.36, 0.2, 0.2], r: [0.12, 0.09, 0.09] },
+      { at: [0.46, 0.22, 0.2], r: 0.035, to: [0.46, 0.6, 0.2], r2: 0.035, melt: 0.02 },
+      { at: [0.46, 0.6, 0.2], r: 0.045, to: [0.62, 0.46, 0.2], r2: 0.035, melt: 0.03 },
+    ]))
   },
   star() {
     const star = createStar()

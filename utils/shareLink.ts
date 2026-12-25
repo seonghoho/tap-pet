@@ -1,5 +1,5 @@
 import { bestPossible } from '~/game/games'
-import type { GameId } from '~/game/round'
+import { GAME_IDS, type GameId } from '~/game/round'
 import { DECOR_SLOTS } from '~/constants/island'
 import type { PetIsland, PetOutfitId, PetSpecies } from '~/types/pet'
 import { getDecor } from '~/utils/petIsland'
@@ -51,6 +51,9 @@ export function readInviteSpecies(search: string): PetSpecies | null {
   return isPetSpecies(species) ? species : null
 }
 
+// In front of the seed. None is snack catching, from when that was the only game.
+const GAME_LETTERS: Record<GameId, string> = { snack: '', rope: 'r', song: 's' }
+
 export type Challenge = { game: GameId, seed: number, score: number, name: string }
 
 // A dare: the link carries the round's seed, so the friend plays the very same one.
@@ -58,7 +61,7 @@ export type Challenge = { game: GameId, seed: number, score: number, name: strin
 export function buildChallengeUrl(origin: string, species: PetSpecies, challenge: Challenge): string {
   const url = new URL(buildShareUrl(origin, species, 'dare'))
   url.searchParams.set('utm_source', 'challenge')
-  url.searchParams.set('challenge', `${challenge.game === 'rope' ? 'r' : ''}${challenge.seed}.${challenge.score}`)
+  url.searchParams.set('challenge', `${GAME_LETTERS[challenge.game]}${challenge.seed}.${challenge.score}`)
   // After the #, so the pet's name is never sent to a server with the page request.
   url.hash = new URLSearchParams({ by: challenge.name }).toString()
 
@@ -69,9 +72,9 @@ export function buildChallengeUrl(origin: string, species: PetSpecies, challenge
 export function readChallenge(search: string, name = ''): Challenge | null {
   const params = new URLSearchParams(search)
   if (params.get('ref') !== SHARE_REF) return null
-  const match = /^(r?)(\d{1,6})\.(\d{1,5})$/.exec(params.get('challenge') ?? '')
+  const match = /^([rs]?)(\d{1,6})\.(\d{1,5})$/.exec(params.get('challenge') ?? '')
   if (!match) return null
-  const game: GameId = match[1] ? 'rope' : 'snack'
+  const game = GAME_IDS.find((id) => GAME_LETTERS[id] === match[1])!
   const seed = Number(match[2])
   const score = Number(match[3])
   if (seed < 1 || score < 1 || score > bestPossible(game, seed)) return null

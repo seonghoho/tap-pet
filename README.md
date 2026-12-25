@@ -7,7 +7,7 @@ How it is put together:
 
 - `game/`: the 3D side (three.js). `species.ts` describes the six friends as clay recipes,
   `sculpt.ts` turns them into meshes, `pet.ts` animates them and `stage.ts` runs the scene.
-  `snackCatch.ts` and `jumpRope.ts` hold the mini-game rules (`round.ts` is what they share,
+  `snackCatch.ts`, `jumpRope.ts` and `copySong.ts` hold the mini-game rules (`round.ts` is what they share,
   `games.ts` lists them) and `sound.ts` plays every sound from code.
   `decor.ts` models what coins can buy; prices are in `constants/island.ts`.
   Season events (dates, stamps and gifts) are in `constants/seasons.ts`; the lunar holidays

@@ -1,8 +1,8 @@
 // What every mini game shares: a round planned from one seed, moved forward in small fixed
 // steps, telling the screen what happened. No drawing here.
 
-export type GameId = 'snack' | 'rope'
-export const GAME_IDS: readonly GameId[] = ['snack', 'rope']
+export type GameId = 'snack' | 'rope' | 'song'
+export const GAME_IDS: readonly GameId[] = ['snack', 'rope', 'song']
 
 export type RoundEvent =
   | { type: 'count', left: number }
@@ -10,6 +10,8 @@ export type RoundEvent =
   | { type: 'catch' | 'perfect' | 'gold', x: number, points: number, combo: number }
   | { type: 'miss' | 'storm', x: number }
   | { type: 'jump' | 'trip' }
+  | { type: 'sing' | 'note', singer: number }
+  | { type: 'listen' | 'turn' }
   | { type: 'end' }
 
 export type RoundView = {
@@ -17,7 +19,7 @@ export type RoundView = {
   readonly combo: number
   // How much of the round is still to come, from 1 down to 0.
   readonly left: number
-  // Trips still allowed; null where nothing ends a round early.
+  // Mistakes still allowed; null where nothing ends a round early.
   readonly lives: number | null
 }
 

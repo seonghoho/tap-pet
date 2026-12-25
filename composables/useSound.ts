@@ -7,7 +7,7 @@ const SOUND_KEY = 'tab-pet:sound'
 const isOn = ref(false)
 let context: AudioContext | null = null
 let box: SoundBox | null = null
-let tune: Tune = 'island'
+let tune: Tune | null = 'island'
 let timer: ReturnType<typeof setInterval> | null = null
 let isListening = false
 
@@ -46,7 +46,7 @@ function playSound(sound: Sound, step = 0): void {
   if (isOn.value && box && context?.state === 'running') box.play(sound, step)
 }
 
-function setTune(next: Tune): void {
+function setTune(next: Tune | null): void {
   tune = next
   box?.setTune(tune)
 }
