@@ -63,7 +63,7 @@ export function getTabPresentation(input: {
   themeId?: ThemeId
   disguiseTitleId?: DisguiseTitleId
   level?: number
-  // Rendered face wearing the current outfit, once it is ready.
+  // The friend's face as data, once it is here.
   face?: string | null
 }): TabPresentation {
   const species = input.species ?? 'cat'

@@ -162,7 +162,6 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
     return Math.ceil(cells / BLOCK) * BLOCK + 1
   }) as [number, number, number]
   const [sx, sy, sz] = size
-  const at = (i: number, j: number, k: number) => i + sx * (j + sy * k)
   const field = new Float32Array(sx * sy * sz).fill(1)
 
   // Most of the box is far from the surface; test block centres first and skip those.
@@ -179,11 +178,13 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
         crossed[bi / BLOCK + bx * (bj / BLOCK + by * (bk / BLOCK))] = 1
         for (let k = bk; k <= bk + BLOCK; k += 1) {
           for (let j = bj; j <= bj + BLOCK; j += 1) {
+            const start = sx * (j + sy * k)
+            const y = min[1] + j * cell
+            const z = min[2] + k * cell
             for (let i = bi; i <= bi + BLOCK; i += 1) {
-              const index = at(i, j, k)
-              if (filled[index]) continue
-              field[index] = distanceIn(clay, min[0] + i * cell, min[1] + j * cell, min[2] + k * cell)
-              filled[index] = 1
+              if (filled[start + i]) continue
+              field[start + i] = distanceIn(clay, min[0] + i * cell, y, z)
+              filled[start + i] = 1
             }
           }
         }
@@ -194,22 +195,32 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
   const positions: number[] = []
   const indices: number[] = []
   const vertexOf = new Int32Array(field.length).fill(-1)
-  const corner = new Float32Array(8)
+  const [up, back] = [sx, sx * sy]
+  // One square of two triangles, facing outwards.
+  const quad = (inside: boolean, a: number, b: number, c: number, d: number) => {
+    if (a < 0 || b < 0 || c < 0 || d < 0) return
+    if (inside) indices.push(a, b, c, a, c, d)
+    else indices.push(a, c, b, a, d, c)
+  }
 
   for (let k = 0; k < sz - 1; k += 1) {
     for (let j = 0; j < sy - 1; j += 1) {
       const row = bx * (Math.floor(j / BLOCK) + by * Math.floor(k / BLOCK))
+      const start = sx * (j + sy * k)
+      // Which corners are inside, one bit each. The right side of a cell is the left side of
+      // the next, so only four corners are new each time; -1 means the row starts afresh.
+      let mask = -1
       for (let i = 0; i < sx - 1; i += 1) {
         if (i % BLOCK === 0 && !crossed[i / BLOCK + row]) {
           i += BLOCK - 1
+          mask = -1
           continue
         }
-        let mask = 0
-        for (let c = 0; c < 8; c += 1) {
-          const value = field[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]!
-          corner[c] = value
-          if (value < 0) mask |= 1 << c
-        }
+        const n = start + i
+        mask = mask < 0
+          ? (field[n]! < 0 ? 1 : 0) | (field[n + up]! < 0 ? 4 : 0) | (field[n + back]! < 0 ? 16 : 0) | (field[n + up + back]! < 0 ? 64 : 0)
+          : (mask >> 1) & 85
+        mask |= (field[n + 1]! < 0 ? 2 : 0) | (field[n + up + 1]! < 0 ? 8 : 0) | (field[n + back + 1]! < 0 ? 32 : 0) | (field[n + up + back + 1]! < 0 ? 128 : 0)
         if (mask === 0 || mask === 255) continue
 
         let px = 0
@@ -217,17 +228,19 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
         let pz = 0
         let crossings = 0
         for (let a = 0; a < 8; a += 1) {
+          const [ax, ay, az] = [a & 1, (a >> 1) & 1, a >> 2]
+          const from = field[n + ax + ay * up + az * back]!
           for (let axis = 0; axis < 3; axis += 1) {
             const b = a | (1 << axis)
-            if (b === a || corner[a]! < 0 === corner[b]! < 0) continue
-            const t = corner[a]! / (corner[a]! - corner[b]!)
-            px += (a & 1) + (axis === 0 ? t : 0)
-            py += ((a >> 1) & 1) + (axis === 1 ? t : 0)
-            pz += (a >> 2) + (axis === 2 ? t : 0)
+            if (b === a || ((mask >> a) & 1) === ((mask >> b) & 1)) continue
+            const t = from / (from - field[n + (b & 1) + ((b >> 1) & 1) * up + (b >> 2) * back]!)
+            px += ax + (axis === 0 ? t : 0)
+            py += ay + (axis === 1 ? t : 0)
+            pz += az + (axis === 2 ? t : 0)
             crossings += 1
           }
         }
-        vertexOf[at(i, j, k)] = positions.length / 3
+        vertexOf[n] = positions.length / 3
         positions.push(
           min[0] + (i + px / crossings) * cell,
           min[1] + (j + py / crossings) * cell,
@@ -235,19 +248,14 @@ export function sculpt(sculpture: Sculpture): BufferGeometry {
         )
 
         const inside = (mask & 1) === 1
-        const quad = (a: number, b: number, c: number, d: number) => {
-          if (a < 0 || b < 0 || c < 0 || d < 0) return
-          if (inside) indices.push(a, b, c, a, c, d)
-          else indices.push(a, c, b, a, d, c)
-        }
         if (inside !== ((mask & 2) !== 0) && j > 0 && k > 0) {
-          quad(vertexOf[at(i, j, k)]!, vertexOf[at(i, j - 1, k)]!, vertexOf[at(i, j - 1, k - 1)]!, vertexOf[at(i, j, k - 1)]!)
+          quad(inside, vertexOf[n]!, vertexOf[n - up]!, vertexOf[n - up - back]!, vertexOf[n - back]!)
         }
         if (inside !== ((mask & 4) !== 0) && i > 0 && k > 0) {
-          quad(vertexOf[at(i, j, k)]!, vertexOf[at(i, j, k - 1)]!, vertexOf[at(i - 1, j, k - 1)]!, vertexOf[at(i - 1, j, k)]!)
+          quad(inside, vertexOf[n]!, vertexOf[n - back]!, vertexOf[n - 1 - back]!, vertexOf[n - 1]!)
         }
         if (inside !== ((mask & 16) !== 0) && i > 0 && j > 0) {
-          quad(vertexOf[at(i, j, k)]!, vertexOf[at(i - 1, j, k)]!, vertexOf[at(i - 1, j - 1, k)]!, vertexOf[at(i, j - 1, k)]!)
+          quad(inside, vertexOf[n]!, vertexOf[n - 1]!, vertexOf[n - 1 - up]!, vertexOf[n - up]!)
         }
       }
     }
@@ -266,7 +274,6 @@ function finish(sculpture: Sculpture, positions: number[], indices: number[]): B
     const y = positions[v * 3 + 1]!
     const z = positions[v * 3 + 2]!
     normals.set(normalAt(sculpture.blobs, x, y, z), v * 3)
-
 
     let length = 1
     for (const trim of sculpture.trims ?? []) length = Math.min(length, 1 - coverage(trim, x, y, z))
@@ -293,23 +300,27 @@ export function repaint(geometry: BufferGeometry, color: string, paints: readonl
   const mixed = new Color()
   for (let v = 0; v < position.count; v += 1) {
     mixed.copy(base)
-    for (const coat of coats) mixed.lerp(coat.color, coverage(coat.paint, position.getX(v), position.getY(v), position.getZ(v)))
+    const [x, y, z] = [position.getX(v), position.getY(v), position.getZ(v)]
+    for (const coat of coats) {
+      const share = coverage(coat.paint, x, y, z)
+      if (share > 0) mixed.lerp(coat.color, share)
+    }
     colors.setXYZ(v, mixed.r, mixed.g, mixed.b)
   }
   colors.needsUpdate = true
 }
 
 function coverage(paint: Omit<Paint, 'color'>, x: number, y: number, z: number): number {
-  const soft = paint.soft ?? 0.08
-  const [px, py, pz] = paint.at
-  const one = (sign: number) => {
-    const d = ellipsoid(x * sign - px, y - py, z - pz, paint.r, paint.tilt ?? 0)
-    const t = Math.min(1, Math.max(0, 0.5 - d / soft))
+  const one = coverageOn(paint, x, y, z)
 
-    return t * t * (3 - 2 * t)
-  }
+  return paint.mirror && one < 1 ? Math.max(one, coverageOn(paint, -x, y, z)) : one
+}
 
-  return paint.mirror ? Math.max(one(1), one(-1)) : one(1)
+function coverageOn(paint: Omit<Paint, 'color'>, x: number, y: number, z: number): number {
+  const d = ellipsoid(x - paint.at[0], y - paint.at[1], z - paint.at[2], paint.r, paint.tilt ?? 0)
+  const t = Math.min(1, Math.max(0, 0.5 - d / (paint.soft ?? 0.08)))
+
+  return t * t * (3 - 2 * t)
 }
 
 // Math.hypot guards against overflow that cannot happen here, and is many times slower.

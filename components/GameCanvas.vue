@@ -37,6 +37,10 @@ const emit = defineEmits<{
   unsupported: []
 }>()
 
+// Asked for at once rather than after the first draw, so it downloads in the meantime.
+const loadingStage = import.meta.client ? import('~/game/stage') : null
+loadingStage?.catch(() => {})
+
 const { messages } = useLocale()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const bubble = ref<HTMLElement | null>(null)
@@ -59,7 +63,7 @@ let press: { id: number, x: number, y: number, lastX: number, moved: boolean, on
 
 onMounted(async () => {
   try {
-    const { GameStage, supportsWebGL } = await import('~/game/stage')
+    const { GameStage, supportsWebGL } = await loadingStage!
     if (gone || !canvas.value) return
     if (!supportsWebGL()) throw new Error('WebGL2 is not available.')
 
